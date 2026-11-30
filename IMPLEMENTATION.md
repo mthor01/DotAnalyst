@@ -78,7 +78,9 @@ Read from: positions only. The parser reports who eats a lotus, not who picks on
 
 Checked on 240 replays against the lotuses each hero ate or still held at the end: equal for 7 heroes in 10, within one for 9 in 10.
 
-Known limits: two heroes at a pool (only the one there longer gets lotuses), a lotus handed to an ally (stays with the collector), and Turbo, whose pools grow twice as fast.
+Known limits: two heroes at a pool (only the one there longer gets lotuses), a lotus handed to an ally (stays with the collector), and Turbo, whose pools grow twice as fast. The pool positions were measured before 7.42's terrain changes.
+
+Shown as experimental (`lib/Experimental.svelte`, since November 2026): the rule is to be reworked.
 
 ### Camps pulled
 
@@ -93,6 +95,8 @@ A pull shows as lane creeps and neutral creeps killing each other.
 Known limits: a wave that walks into a camp the enemy pulled counts for whoever of its own team hit a neutral creep just before, and late in a game a hero farming a camp beside a pushed wave gets a pull.
 
 Not checked against anything: no other source records pulls.
+
+Shown as experimental (`lib/Experimental.svelte`, since November 2026) wherever it appears, the match page's laning table and the profile's Laning tab: the rule is to be reworked.
 
 ### Twin gates
 

@@ -3,6 +3,7 @@
   import { GAME_MODES, LOBBY_TYPES, clock, get, post, type MatchDetail, type MatchPlayer } from './lib/api'
   import Chart, { type Ink } from './lib/Chart.svelte'
   import Draft from './lib/Draft.svelte'
+  import Experimental from './lib/Experimental.svelte'
   import { ATTRIBUTES, abilityIcon, abilityName, constants, heroIcon, heroName, heroPortrait, itemIcon, itemIconByName } from './lib/constants.svelte'
   import Hero from './lib/Hero.svelte'
   import MiniMap, { KINDS, SIDES, mapX, mapY, viewOf } from './lib/MiniMap.svelte'
@@ -671,7 +672,7 @@
           <tr>
             <th>Hero at {laneMinute}:00</th><th>Lane</th><th class="num">Last hits</th><th class="num">Denies</th>
             <th class="num">Net worth</th><th class="num">Experience</th><th class="num">Camps stacked</th>
-            <th class="num" title="Worked out from lane creeps and neutral creeps killing each other: the replay does not record a pull">Camps pulled</th><th class="num" title="Worked out from who stood at a lotus pool while it had lotuses: the replay does not record the pick-up">Lotuses collected</th>
+            <th class="num" title="Worked out from lane creeps and neutral creeps killing each other: the replay does not record a pull">Camps pulled<Experimental what="Camps pulled" /></th><th class="num" title="Worked out from who stood at a lotus pool while it had lotuses: the replay does not record the pick-up">Lotuses collected<Experimental what="Lotuses collected" /></th>
           </tr>
         </thead>
         <tbody>

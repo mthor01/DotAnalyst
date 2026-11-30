@@ -2,6 +2,7 @@
   import About from './lib/About.svelte'
   import { EVEN, clock, get, percent, type Account, type MatchRow, type WardSpot } from './lib/api'
   import { heroIcon, heroName, heroPortrait } from './lib/constants.svelte'
+  import Experimental from './lib/Experimental.svelte'
   import Heroes from './Heroes.svelte'
   import Match from './Match.svelte'
   import Matches from './Matches.svelte'
@@ -213,6 +214,7 @@
     ] as const
     return kinds.map(([label, games]) => [label, games.filter((r) => r.win).length, games.length] as const)
   })
+  const EXPERIMENTAL = ['Camps pulled'] // stats whose rule is still to be reworked, see lib/Experimental.svelte
   // the time is said once, in the line above them, so no title repeats it
   const laning = $derived([
     ['Farm', [
@@ -303,7 +305,7 @@
     <dl>
       {#each stats as [label, value, kind]}
         <div>
-          <dt>{label}</dt>
+          <dt>{label}{#if EXPERIMENTAL.includes(label)}<Experimental what={label} />{/if}</dt>
           <dd class:good={kind === 'signed' && value !== null && value > 0} class:bad={kind === 'signed' && value !== null && value < 0}>{shownStat(value, kind)}</dd>
         </div>
       {/each}
