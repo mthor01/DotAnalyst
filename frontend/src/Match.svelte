@@ -10,14 +10,16 @@
   import Playback from './lib/Playback.svelte'
   import { isHidden, prefs } from './lib/settings.svelte'
 
-  /** brief: only the scoreboard, the draft and the lead chart, for a game unfolded on a team page; notes: a word
-   *  under each side's name in the draft; draft: false leaves the draft out of the brief view */
+  /** tab: the one in the address (#match/123/graphs), '' the first; brief: only the scoreboard, the draft and the
+   *  lead chart, for a game unfolded on a team page; notes: a word under each side's name in the draft; draft: false
+   *  leaves the draft out of the brief view */
   let {
     id,
+    tab: tabAsked = '',
     brief = false,
     notes,
     draft = true,
-  }: { id: string; brief?: boolean; notes?: [string, string]; draft?: boolean } = $props()
+  }: { id: string; tab?: string; brief?: boolean; notes?: [string, string]; draft?: boolean } = $props()
   let match = $state<MatchDetail | null>(null)
   let error = $state('')
 
@@ -84,7 +86,7 @@
 
   // ---- the page is split into parts; all but the first two need the replay, the draft one a game with a draft
   const TABS = { general: 'General', draft: 'Draft', graphs: 'Graphs', laning: 'Laning', builds: 'Builds', map: 'Wards and deaths', fights: 'Teamfights' } // prettier-ignore
-  let tab = $state<keyof typeof TABS>('general') // kept from match to match
+  const tab = $derived((Object.hasOwn(TABS, tabAsked) ? tabAsked : 'general') as keyof typeof TABS)
 
   const TEAMS = ['Radiant', 'Dire'] as const
   const isRadiant = (slot: number) => slot < 128
@@ -525,7 +527,7 @@
   {#if !brief && tabs.length > 1}
     <div class="tabs" role="tablist" aria-label="Parts of the match">
       {#each tabs as [id, title]}
-        <button role="tab" aria-selected={shown === id} onclick={() => (tab = id as keyof typeof TABS)}>{title}</button>
+        <button role="tab" aria-selected={shown === id} onclick={() => (location.hash = id === 'general' ? `match/${match!.match_id}` : `match/${match!.match_id}/${id}`)}>{title}</button>
       {/each}
     </div>
   {/if}

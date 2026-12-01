@@ -10,7 +10,8 @@
   import Match from './Match.svelte'
   import { shownTab } from './lib/settings.svelte'
 
-  let { id, query, onshown }: { id: string; query: string; onshown: (shown: { games: number; parsed: number } | null) => void } = $props()
+  /** tab: the one in the address (#team/123/players), '' the first */
+  let { id, tab: asked = '', query, onshown }: { id: string; tab?: string; query: string; onshown: (shown: { games: number; parsed: number } | null) => void } = $props()
   let team = $state<TeamDetail>()
   let error = $state('')
   let fetched = $state(0) // goes up when a replay asked for on this page has arrived: the team is read again
@@ -59,7 +60,7 @@
   /** An average net worth lead from their side: +1234, -560, or – with none to average */
   const lead = (n: number | null) => (n === null ? '–' : `${n > 0 ? '+' : ''}${Math.round(n)}`)
   const TABS = ['Overview', 'Games', 'Players', 'Draft', 'General'] as const
-  let picked = $state<(typeof TABS)[number]>('Overview')
+  const picked = $derived(TABS.find((t) => t.toLowerCase() === asked) ?? 'Overview')
   // a tab hidden on the Design page gives way to the first one shown
   const tab = $derived(shownTab('team', TABS.map((t) => t.toLowerCase()), picked.toLowerCase()))
   const stack = $derived(team?.players.filter((p) => p.main) ?? [])
@@ -150,7 +151,7 @@
 
   <div class="choice tabs" role="group" aria-label="Part of the team page">
     {#each TABS as name}
-      <button data-block="team.{name.toLowerCase()}" aria-pressed={tab === name.toLowerCase()} onclick={() => (picked = name)}>{name}</button>
+      <button data-block="team.{name.toLowerCase()}" aria-pressed={tab === name.toLowerCase()} onclick={() => (location.hash = name === 'Overview' ? `team/${id}` : `team/${id}/${name.toLowerCase()}`)}>{name}</button>
     {/each}
   </div>
 

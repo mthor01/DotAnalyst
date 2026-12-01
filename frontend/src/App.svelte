@@ -22,8 +22,11 @@
   const page = $derived<Page>(hash.split('/')[0] in PAGES ? (hash.split('/')[0] as Page) : (NAV.find((id) => !isHidden(id)) ?? 'profile'))
   const settingsTab = $derived(/^settings\/(\w+)$/.exec(hash)?.[1] ?? '') // #settings/data is its Data tab
   const profileTab = $derived(/^profile\/(\w+)$/.exec(hash)?.[1] ?? '') // #profile/matches is a tab of the profile
-  const matchId = $derived(/^match\/(\d+)$/.exec(hash)?.[1]) // #match/123 is one match, outside the pages above
-  const teamId = $derived(/^team\/(\d+)$/.exec(hash)?.[1]) // #team/123 is one league team, under Tournaments
+  // every tab is in the address, so a reload opens the same one
+  const matchRoute = $derived(/^match\/(\d+)(?:\/(\w+))?$/.exec(hash)) // #match/123[/tab] is one match, outside the pages above
+  const matchId = $derived(matchRoute?.[1])
+  const teamRoute = $derived(/^team\/(\d+)(?:\/(\w+))?$/.exec(hash)) // #team/123[/tab] is one league team, under Tournaments
+  const teamId = $derived(teamRoute?.[1])
   const leagueRoute = $derived(/^league\/(\d+)(?:\/(\w+))?$/.exec(hash)) // #league/123[/tab] is one tournament, under Tournaments
   const leagueId = $derived(leagueRoute?.[1])
   const tournamentsTab = $derived(/^tournaments\/(\w+)$/.exec(hash)?.[1] ?? '') // #tournaments/teams is its Teams tab
@@ -338,11 +341,11 @@
   {#if error}
     <p class="error" role="alert">Could not reach the API: {error}</p>
   {:else if matchId}
-    <Match id={matchId} />
+    <Match id={matchId} tab={matchRoute?.[2] ?? ''} />
   {:else if leagueId}
     <League id={leagueId} tab={leagueRoute?.[2] ?? ''} />
   {:else if teamId}
-    <Team id={teamId} {query} onshown={(s) => (selected = s)} />
+    <Team id={teamId} tab={teamRoute?.[2] ?? ''} {query} onshown={(s) => (selected = s)} />
   {:else if page === 'tournaments'}
     <Tournaments tab={tournamentsTab} />
   {:else if page === 'queue'}
