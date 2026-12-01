@@ -307,14 +307,16 @@
         !b.item.startsWith('recipe') &&
         !(b.time >= 0 && b.built_at !== null && b.built_at - b.time <= BUILT_SOON),
     )
-  /** The six slots at the end, then the neutral item, each with when it was last bought; no time for one never bought
-   *  (a neutral item, one picked up or given) */
+  /** The six slots at the end in the order their items were last bought, those never bought (picked up or given) and
+   *  then the empty slots after them; the neutral item last */
   function inventory(p: MatchPlayer) {
-    return p.items.map((id, slot) => {
+    const items = p.items.map((id, slot) => {
       const name = constants.items[id]
       const times = name ? match!.purchases.filter((b) => b.player_slot === p.player_slot && b.item === name) : []
       return { name, neutral: slot === 6, time: times.length ? times[times.length - 1].time : undefined }
     })
+    const rank = (it: (typeof items)[number]) => (!it.name ? Infinity : (it.time ?? 1e9))
+    return [...items.slice(0, 6).sort((a, b) => rank(a) - rank(b)), ...items.slice(6)]
   }
   let unfolded = $state<number[]>([]) // the player slots whose whole build shows
 
@@ -765,12 +767,13 @@
 
   {:else if shown === 'builds'}
     <h2 data-block="match.builds.items">Builds</h2>
-    <p class="muted" data-block="match.builds.items">Each hero's items at the end, with when they were bought, its first {EARLY} skill points and its talents. Unfold a hero for its whole build.<About>The summary shows the six item slots and the neutral item at the end of the match, each with the time it was last bought (none for a neutral item or one never bought), the first {EARLY} skill points with the hero's level under each, and the talents taken. Unfolded: every item in the order it was bought (consumables, wards, recipes and parts built into a bigger item within a minute left out), every skill point, and the talent tree.</About></p>
+    <p class="muted" data-block="match.builds.items">Each hero's items at the end, in the order they were bought, its first {EARLY} skill points and its talent tree. Unfold a hero for its whole build.<About>The summary shows the items in the six slots at the end of the match, in the order they were last bought, each with its time (none for one never bought: picked up or given), then the neutral item; the first {EARLY} skill points with the hero's level under each; and the talent tree, the taken talents bright. Unfolded: every item in the order it was bought (consumables, wards, recipes and parts built into a bigger item within a minute left out) and every skill point.</About></p>
     <ol class="card builds" data-block="match.builds.items">
       {#each players as p (p.player_slot)}
         {@const points = skillPoints(p.player_slot)}
         {@const skills = points.filter((u) => !isTalent(u.ability))}
         {@const open = unfolded.includes(p.player_slot)}
+        {@const tree = talentTree(p.player_slot)}
         <li class={teamOf(p.player_slot)}>
           <div class="summary">
             <button
@@ -790,14 +793,25 @@
               {/each}
             </span>
             <span class="skills" role="group" aria-label="First skill points">{#each skills.slice(0, EARLY) as u}{@render skill(u)}{/each}</span>
-            <span class="talents" role="group" aria-label="Talents taken">
-              {#each points.filter((u) => isTalent(u.ability)) as u}
-                <span title="at {clock(u.time)}"><b>{u.hero_level ?? '–'}</b> {abilityName(u.ability)}</span>
-              {/each}
-            </span>
+            {#if tree}
+              <!-- as the game draws it: level 25 on top, the taken talents bright, the others grey -->
+              <div class="tree" role="group" aria-label="Talent tree">
+                {#each tree as tier}
+                  {#each [tier.left, tier.right] as t, k}
+                    <span class="talent" class:left={k === 0} class:taken={t.taken} title={t.taken ? `Taken at level ${t.taken.hero_level ?? '?'}, ${clock(t.taken.time)}` : 'Not taken'}>{abilityName(t.ability)}</span>
+                    {#if k === 0}<span class="tier" class:taken={tier.left.taken || tier.right.taken}>{tier.level}</span>{/if}
+                  {/each}
+                {/each}
+              </div>
+            {:else}
+              <span class="talents" role="group" aria-label="Talents taken">
+                {#each points.filter((u) => isTalent(u.ability)) as u}
+                  <span title="at {clock(u.time)}"><b>{u.hero_level ?? '–'}</b> {abilityName(u.ability)}</span>
+                {/each}
+              </span>
+            {/if}
           </div>
           {#if open}
-            {@const tree = talentTree(p.player_slot)}
             <div class="whole">
               <h3>Items in the order they were bought</h3>
               <span class="items">
@@ -810,18 +824,6 @@
               </span>
               <h3>Every skill point</h3>
               <span class="skills">{#each skills as u}{@render skill(u)}{/each}</span>
-              {#if tree}
-                <h3>Talent tree</h3>
-                <!-- as the game draws it: level 25 on top, the taken talents bright, the others grey -->
-                <div class="tree">
-                  {#each tree as tier}
-                    {#each [tier.left, tier.right] as t, k}
-                      <span class="talent" class:left={k === 0} class:taken={t.taken} title={t.taken ? `Taken at level ${t.taken.hero_level ?? '?'}, ${clock(t.taken.time)}` : 'Not taken'}>{abilityName(t.ability)}</span>
-                      {#if k === 0}<span class="tier" class:taken={tier.left.taken || tier.right.taken}>{tier.level}</span>{/if}
-                    {/each}
-                  {/each}
-                </div>
-              {/if}
             </div>
           {/if}
         </li>
@@ -1403,10 +1405,15 @@
   .summary .skills {
     width: calc(10 * 29px);
   }
-  .summary .talents {
+  .summary .talents,
+  .summary .tree {
     flex: 1;
     min-width: 180px;
     font-size: 13px;
+  }
+  .summary .tree {
+    min-width: 340px;
+    font-size: 12px;
   }
   .whole {
     padding: 4px 0 4px 34px;

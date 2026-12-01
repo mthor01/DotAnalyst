@@ -555,7 +555,7 @@ Stun duration, tower damage and runes are the replay's own counts from each hero
 
 ### Builds (match page)
 
-A row per hero. Folded, its summary: the six item slots and the neutral item at the end of the match (the player's `items`), each with the time that item was last bought by that player (no time for one never bought: a neutral item, one picked up or given); the first 10 skill points, talents not counted, with the hero's level under each (see Skill points); and the talents taken, with the level each was taken at. Unfolded, the whole build: every item in the order it was bought, the starting items (before 0:00) first, each with its time; every skill point; and the talent tree (see Talent tree).
+A row per hero. Folded, its summary: the items in the six slots at the end of the match (the player's `items`), ordered by the time each was last bought by that player and shown with it, items never bought (picked up or given) after them, empty slots last, then the neutral item (never bought, so no time); the first 10 skill points, talents not counted, with the hero's level under each (see Skill points); and the talent tree (see Talent tree), or for a match without the hero's talents stored, the talents taken with the level each was taken at. Unfolded, the rest of the build: every item in the order it was bought, the starting items (before 0:00) first, each with its time; and every skill point.
 
 In the list of items bought, consumables, wards and recipes are left out (`UNLISTED` in `Match.svelte`). A part bought after 0:00 that was built into a bigger item within 60 seconds is left out too, so a finished item does not sit on a pile of its parts.
 
