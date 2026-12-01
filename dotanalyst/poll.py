@@ -575,16 +575,18 @@ def progress(session: Session, now: float | None = None) -> dict:
     )  # fmt: skip
     parsed, waiting = session.execute(select(*counts)).one()
     running = dict(RUNNING)  # a copy: the steps go on changing it
+    # replays the folder and downloads steps parsed since the server started, a running round's too
+    session_parsed = sum(FINISHED[k] + (running.get(k, {}).get("done") or 0) for k in ("folder", "downloads"))
     return {
         "busy": bool(running), "running": running, "now": now, "loop_seconds": LOOP_SECONDS,
         "max_age_days": max_age_days(), "working": sorted(WORKING),
-        "overall": {"parsed": parsed, "waiting": waiting},
+        "overall": {"parsed": parsed, "waiting": waiting}, "session_parsed": session_parsed,
         "profiles": [{"account_id": a, "name": name, "parsed": p, "waiting": w} for a, name, p, w in session.execute(profiles)],
         "tournaments": [{"league_id": i, "name": name, "parsed": p, "waiting": w} for i, name, p, w in session.execute(tournaments)],
     }  # fmt: skip
 
 
-def steps(session: Session, replay_dir: Path, data: Path, waiting: list[Match], next_try, now: float) -> list[dict]:
+def steps(session: Session, replay_dir: Path | None, data: Path, waiting: list[Match], next_try, now: float) -> list[dict]:
     """Each step in its order, in numbers: what its next round has to do and what still waits, what its rounds
     finished since the server started, and when its last round ended (the next starts LOOP_SECONDS later)."""
     key, alt = os.environ.get("STEAM_API_KEY"), os.environ.get("STEAM_ALT_USER")

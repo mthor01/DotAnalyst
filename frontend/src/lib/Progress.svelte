@@ -10,7 +10,7 @@
   $effect(() => follow())
 
   const p = $derived(progress.now)
-  const all = $derived(p ? p.overall.parsed + p.overall.waiting : 0)
+  const all = $derived(p ? p.session_parsed + p.overall.waiting : 0) // what this server run has had to do
   const share = (done: number, total: number) => (total ? (100 * done) / total : 100)
   const n = (x: number) => x.toLocaleString()
   const running = $derived(p ? Object.entries(p.running) : [])
@@ -27,11 +27,12 @@
 {#if p}
   <!-- the link is focusable, so the overview below opens from the keyboard too, not only on hover -->
   <div class="progress" class:busy={p.busy}>
-    <a href="#queue" aria-current={current ? 'page' : undefined} title="Replays parsed: open the Queue page">
-      <span class="track top" aria-hidden="true"><span class="fill" style:width="{share(p.overall.parsed, all)}%"></span></span>
-      <span class="label">Replays {n(p.overall.parsed)} / {n(all)}</span>
+    <a href="#queue" aria-current={current ? 'page' : undefined}
+      aria-label="Replays parsed since the server started: {n(p.session_parsed)} of {n(all)}. Open the Queue page">
+      <span class="track whole" aria-hidden="true"><span class="fill" style:width="{share(p.session_parsed, all)}%"></span></span>
     </a>
     <div class="panel card">
+      <h3>Replays since the server started <span class="count">{n(p.session_parsed)} / {n(all)}</span></h3>
       <p class="muted">{running.length ? 'At work now' : 'No step has work'}{#if p.working.length}. Matches under way:
         {#each p.working as id, i}{i ? ', ' : ''}<a href="#match/{id}">{id}</a>{/each}{/if}</p>
       {#if running.length}
@@ -59,19 +60,16 @@
   .progress {
     position: relative;
   }
+  /* the same box as the page tabs beside it, so the bar sits at the middle of their text */
   .progress > a {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 0;
-    color: var(--muted);
-    font-size: 0.75em;
-    font-variant-numeric: tabular-nums;
-    text-decoration: none;
+    height: 1lh; /* one line of the tabs' text, with their padding */
+    padding: 17px 0 15px;
+    border-bottom: 2px solid transparent;
   }
-  .progress > a:hover,
   .progress > a[aria-current='page'] {
-    color: var(--text);
+    border-bottom-color: var(--text);
   }
   .track {
     display: block;
@@ -80,7 +78,7 @@
     background: var(--grid);
     overflow: hidden;
   }
-  .track.top {
+  .track.whole {
     width: 96px;
   }
   .fill {
@@ -89,7 +87,7 @@
     background: var(--series-1);
     transition: width 0.6s ease;
   }
-  .busy .top .fill {
+  .busy .whole .fill {
     background: linear-gradient(90deg, var(--series-1) 40%, #8bbcf5 50%, var(--series-1) 60%) 0 0 / 200% 100%;
     animation: sweep 1.6s linear infinite;
   }
@@ -99,7 +97,7 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .busy .top .fill {
+    .busy .whole .fill {
       animation: none;
     }
   }

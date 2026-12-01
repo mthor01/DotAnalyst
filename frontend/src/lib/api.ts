@@ -151,6 +151,8 @@ export type Progress = {
   max_age_days: number
   working: number[]
   overall: Backlog
+  /** replays the poller parsed since the server started; with `overall.waiting` the header bar's whole */
+  session_parsed: number
   profiles: (Backlog & { account_id: number; name: string | null })[]
   tournaments: (Backlog & { league_id: number; name: string })[]
 }

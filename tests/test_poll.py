@@ -606,6 +606,13 @@ def test_progress_counts_parsed_and_waiting_replays_per_profile_and_tournament(s
     assert found["profiles"] == [{"account_id": 1001, "name": "Player 1", "parsed": 1, "waiting": 1}]
     assert found["tournaments"] == [{"league_id": league_id, "name": "Season 1", "parsed": 1, "waiting": 1}]
     assert found["working"] == [] and found["running"] == {} and not found["busy"]
+    assert found["session_parsed"] == 0
+
+
+def test_progress_counts_replays_parsed_since_the_server_started_with_the_running_round(session, monkeypatch):
+    monkeypatch.setattr(poll, "FINISHED", Counter(folder=2, downloads=3, stats=9))  # stats computes, it parses nothing
+    monkeypatch.setattr(poll, "RUNNING", {"downloads": {"doing": "", "since": 0, "done": 4, "total": 10}})
+    assert poll.progress(session)["session_parsed"] == 2 + 3 + 4
 
 
 def test_two_steps_never_work_on_the_same_match():
