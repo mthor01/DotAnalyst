@@ -26,6 +26,8 @@ def restart_server() -> bool:
     server = running_server()
     if server is None:
         return False
-    atexit.register(subprocess.call, [sys.executable, *sys.argv], env=SHELL_ENV)
+    # orig_argv, not argv: uvicorn's launcher gives argv[0] without its .exe, a file that does not exist. The interpreter
+    # is the venv's (sys.executable), not the base one orig_argv starts with, which has no packages
+    atexit.register(subprocess.call, [sys.executable, *sys.orig_argv[1:]], env=SHELL_ENV)
     server.should_exit = True  # not a signal: uvicorn would raise it again once stopped, a KeyboardInterrupt
     return True

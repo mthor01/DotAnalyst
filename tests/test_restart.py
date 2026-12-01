@@ -22,7 +22,7 @@ def test_a_server_uvicorn_runs_from_a_shell_stops_and_starts_again_with_the_same
     finally:
         signal.signal(signal.SIGINT, before)
     assert server.should_exit  # the graceful stop of Ctrl+C, without the KeyboardInterrupt a signal ends in
-    assert at_exit == [((restart.subprocess.call, [sys.executable, *sys.argv]), {"env": restart.SHELL_ENV})]
+    assert at_exit == [((restart.subprocess.call, [sys.executable, *sys.orig_argv[1:]]), {"env": restart.SHELL_ENV})]
 
 
 def test_without_uvicorn_on_ctrl_c_nothing_restarts(at_exit):
