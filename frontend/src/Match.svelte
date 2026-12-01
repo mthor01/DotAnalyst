@@ -830,15 +830,18 @@
 
   {:else if shown === 'map'}
     <h2>Wards and deaths</h2>
-    <p class="timeline">
+    <!-- as the profile's ward map has it: the heading with All off beside it, the stretches under it -->
+    <div class="filterbox time">
+      <div class="head">
+        <h3>Time<About>A ward belongs to the ten minutes it was placed in, a death to the ten minutes it happened in. ■ Towers, barracks and the Ancients as they stood at the end of the last ten minutes switched on; an empty one has fallen. Hover a mark for details.</About></h3>
+        <button class="action" onclick={() => (off = every ? [...periods] : [])}>{every ? 'All off' : 'All on'}</button>
+      </div>
       <span class="choice" role="group" aria-label="Minutes of the game shown on both maps" title="Minutes of the game shown on both maps">
         {#each periods as from}
           <button aria-pressed={!off.includes(from)} onclick={() => (off = flip(off, from))}>{from}–{from + 10}</button>
         {/each}
       </span>
-      <button class="action" onclick={() => (off = every ? [...periods] : [])}>{every ? 'All off' : 'All on'}</button>
-      <About>A ward belongs to the ten minutes it was placed in, a death to the ten minutes it happened in. ■ Towers, barracks and the Ancients as they stood at the end of the last ten minutes switched on; an empty one has fallen. Hover a mark for details.</About>
-    </p>
+    </div>
     <div class="maps">
       <section>
         <h3>Wards placed</h3>
@@ -1495,20 +1498,19 @@
   .maps section > :global(.map) {
     margin-top: auto;
   }
-  .timeline {
+  .time {
+    gap: 0;
+    max-width: 360px;
+    margin-bottom: 16px;
+  }
+  .time .head {
     display: flex;
-    flex-wrap: wrap;
+    justify-content: space-between;
     align-items: center;
-    gap: 6px;
-    font-size: 13px;
+    margin-bottom: 6px;
   }
-  .timeline .choice {
-    flex: 0 1 auto;
-    flex-wrap: nowrap;
-  }
-  .timeline .choice button {
-    white-space: nowrap;
-    padding: 4px 10px;
+  .time h3 {
+    margin: 0;
   }
   .maps h3 {
     font-size: 15px;
