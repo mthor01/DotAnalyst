@@ -112,6 +112,8 @@ export type MatchDetail = {
   purchases: { player_slot: number; time: number; item: string; built_at: number | null }[]
   /** Skill points in the order they were spent; a talent's `ability` starts with special_bonus_. */
   ability_upgrades: { player_slot: number; time: number; ability: string; level: number; hero_level: number | null }[]
+  /** each hero's eight talents, taken or not; none for a match derived before December 2026 */
+  talents: { player_slot: number; ability: string; level: number; left: boolean }[]
   deaths: { player_slot: number; time: number; x: number | null; y: number | null; killer_slot: number | null; in_teamfight: boolean }[]
   teamfights: { n: number; start: number; end: number; deaths: number }[]
   teamfight_players: { n: number; player_slot: number; took_part: boolean; damage: number; healing: number; deaths: number; net_worth_gain: number; xp_gain: number }[]

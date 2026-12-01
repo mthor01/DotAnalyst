@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from dotanalyst import queries
 from dotanalyst.db import (
-    AbilityUpgrade, Ban, Base, Building, Death, Derived, Lane, Match, MatchPlayer, PlayerMinute, Purchase, Teamfight, TeamfightPlayer, Tormentor, Ward,
+    AbilityUpgrade, Ban, Base, Building, Death, Derived, Lane, Match, MatchPlayer, PlayerMinute, Purchase, Talent, Teamfight, TeamfightPlayer,
+    Tormentor, Ward,
     Metric, WisdomRune,
 )  # fmt: skip
 from dotanalyst.derive import (
@@ -96,6 +97,21 @@ def test_parts_built_into_a_bigger_item():
     # Muerta bought gloves twice: the pair of 1:47 went into the treads at 3:55, the pair of 10:41 into Maelstrom
     muerta = [(r["time"], r["built_at"]) for r in bought if r["player_slot"] == MUERTA and r["item"] == "gloves"]
     assert muerta == [(107, 235), (641, 827)]
+
+
+def test_talent_trees(rows):
+    """As a hero appears it lists its eight talents, two a tier from level 10 up, the one the game's tree shows on the
+    right first (Ursa's tree in the game, December 2026)."""
+    muerta = [(r["level"], r["left"], r["ability"]) for r in rows[Talent] if r["player_slot"] == MUERTA]
+    assert muerta == [
+        (10, False, "special_bonus_unique_muerta_dead_shot_range"), (10, True, "special_bonus_attack_speed_20"),
+        (15, False, "special_bonus_unique_muerta_calling_hp_regen"), (15, True, "special_bonus_intelligence_15"),
+        (20, False, "special_bonus_unique_muerta_pierce_the_veil_duration"),
+        (20, True, "special_bonus_unique_muerta_the_calling_num_revenants"),
+        (25, False, "special_bonus_unique_muerta_gunslinger_double_shot_chance"),
+        (25, True, "special_bonus_unique_muerta_dead_shot_charges"),
+    ]  # fmt: skip
+    assert len(rows[Talent]) == 80  # all ten heroes
 
 
 def test_skill_points(rows):

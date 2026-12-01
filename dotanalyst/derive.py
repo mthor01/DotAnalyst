@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from . import queries
 from .db import (
-    DATA, TABLES, AbilityUpgrade, Ban, Building, Death, Derived, Lane, Match, MatchPlayer, Metric, PlayerMinute, Purchase,
+    DATA, TABLES, AbilityUpgrade, Ban, Building, Death, Talent, Derived, Lane, Match, MatchPlayer, Metric, PlayerMinute, Purchase,
     Recipe, Teamfight, TeamfightPlayer, Tormentor, Ward, WisdomRune,
 )  # fmt: skip
 from .metrics import METRICS
@@ -305,6 +305,26 @@ def ability_upgrades(log: Log) -> list[dict]:
     return rows
 
 
+def talent_trees(log: Log) -> list[dict]:
+    """Each hero's eight talents, from the abilities it lists as it appears: in slot order, two a tier from level 10
+    up, the one the game's tree shows on the right first. A hero that lists other than eight gets none."""
+    first: dict[int, int] = {}  # slot -> the second the hero appeared
+    listed: dict[int, list[str]] = {}
+    for e in log.events:
+        slot = log.hero_slot.get(e.get("targetname")) if e["type"] == "DOTA_ABILITY_LEVEL" else None
+        if slot is None or e["time"] != first.setdefault(slot, e["time"]):
+            continue
+        name = e["valuename"]
+        if name.startswith("special_bonus_") and name != ATTRIBUTES and name not in listed.setdefault(slot, []):
+            listed[slot].append(name)
+    return [
+        {"player_slot": log.player_slot[slot], "ability": name, "level": 10 + 5 * (i // 2), "left": i % 2 == 1}
+        for slot, names in listed.items()
+        if len(names) == 8
+        for i, name in enumerate(names)
+    ]
+
+
 def fights(death_times: list[int]) -> list[tuple[int, int, int]]:
     """(start, end, deaths) of each teamfight: deaths less than FIGHT_GAP apart, at least FIGHT_DEATHS of them."""
     groups: list[list[int]] = []  # [first death, last death, count]
@@ -485,6 +505,7 @@ def derive(events: list[dict], recipes: dict[str, list[str]] | None = None) -> d
         PlayerMinute: minutes(log),
         Purchase: purchases(log, recipes or {}),
         AbilityUpgrade: ability_upgrades(log),
+        Talent: talent_trees(log),
         Death: death_rows,
         Teamfight: fight_rows,
         TeamfightPlayer: fight_player_rows,

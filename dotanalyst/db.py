@@ -293,6 +293,19 @@ class Building(Derived):
     time: Mapped[int]
 
 
+class Talent(Derived):
+    """One of a hero's eight talents, taken or not, as its talent tree shows it; see derive.talent_trees."""
+
+    __tablename__ = "talents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    match_id: Mapped[int] = mapped_column(index=True)
+    player_slot: Mapped[int]
+    ability: Mapped[str]  # special_bonus_*
+    level: Mapped[int]  # the tier: 10, 15, 20 or 25
+    left: Mapped[bool]  # its side of the tree
+
+
 class Ban(Derived):
     """A hero a ranked game banned, from the replay: the 16 of the draft's start, then any two players picked at once.
     Steam's answer lists only some of them."""
@@ -352,7 +365,7 @@ class Metric(Derived):
 
 
 TABLES = (
-    PlayerMinute, Purchase, AbilityUpgrade, Death, Teamfight, TeamfightPlayer, Ward, Building, Ban, Lane, Tormentor, WisdomRune,
+    PlayerMinute, Purchase, AbilityUpgrade, Talent, Death, Teamfight, TeamfightPlayer, Ward, Building, Ban, Lane, Tormentor, WisdomRune,
     Metric,
 )  # fmt: skip
 

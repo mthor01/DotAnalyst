@@ -348,6 +348,19 @@
   // ---- skill points: abilities as icons in the order they were levelled, talents as text
   const isTalent = (ability: string) => ability.startsWith('special_bonus_') && ability !== ATTRIBUTES
   const skillPoints = (slot: number) => match!.ability_upgrades.filter((u) => u.player_slot === slot)
+  const TIERS = [25, 20, 15, 10] // the talent tree from the top, as the game draws it
+  const ATTRIBUTE_GAIN = 2 // all attributes per point in the attribute bonus
+  /** A hero's talent tree: per tier its left and right talent, the one taken marked with when */
+  function talentTree(slot: number) {
+    const own = match!.talents.filter((t) => t.player_slot === slot)
+    if (own.length !== 8) return null
+    const taken = new Map(skillPoints(slot).filter((u) => isTalent(u.ability)).map((u) => [u.ability, u]))
+    const side = (level: number, left: boolean) => {
+      const ability = own.find((t) => t.level === level && t.left === left)!.ability
+      return { ability, taken: taken.get(ability) }
+    }
+    return TIERS.map((level) => ({ level, left: side(level, true), right: side(level, false) }))
+  }
 
   // ---- the two maps: the whole game, or ten minutes of it
   type Ward = MatchDetail['wards'][number]
@@ -742,6 +755,8 @@
         <tbody>
           {#each players as p (p.player_slot)}
             {@const points = skillPoints(p.player_slot)}
+            {@const tree = talentTree(p.player_slot)}
+            {@const attributes = points.filter((u) => u.ability === ATTRIBUTES).length}
             <tr class={teamOf(p.player_slot)}>
               <td><Hero id={p.hero_id} /></td>
               <td>
@@ -755,9 +770,22 @@
                 </span>
               </td>
               <td class="talents">
-                {#each points.filter((u) => isTalent(u.ability)) as u}
-                  <span title="at {clock(u.time)}"><b>{u.hero_level ?? '–'}</b> {abilityName(u.ability)}</span>
-                {/each}
+                {#if tree}
+                  <!-- as the game draws it: level 25 on top, the taken talents bright, the others grey -->
+                  <div class="tree">
+                    {#each tree as tier}
+                      {#each [tier.left, tier.right] as t, k}
+                        <span class="talent" class:left={k === 0} class:taken={t.taken} title={t.taken ? `Taken at level ${t.taken.hero_level ?? '?'}, ${clock(t.taken.time)}` : 'Not taken'}>{abilityName(t.ability)}</span>
+                        {#if k === 0}<span class="tier" class:taken={tier.left.taken || tier.right.taken}>{tier.level}</span>{/if}
+                      {/each}
+                    {/each}
+                    {#if attributes}<span class="attributes">+{attributes * ATTRIBUTE_GAIN} to All Attributes</span>{/if}
+                  </div>
+                {:else}
+                  {#each points.filter((u) => isTalent(u.ability)) as u}
+                    <span title="at {clock(u.time)}"><b>{u.hero_level ?? '–'}</b> {abilityName(u.ability)}</span>
+                  {/each}
+                {/if}
               </td>
             </tr>
           {/each}
@@ -1316,7 +1344,7 @@
   .talents {
     white-space: normal;
   }
-  .talents span {
+  .talents > span {
     display: block;
     color: var(--text-2);
   }
@@ -1324,6 +1352,50 @@
     display: inline-block;
     min-width: 2.2ch;
     color: var(--text);
+  }
+  /* the talent tree: the left talents flush against the tiers down the middle, the right ones from them */
+  .tree {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 3px 10px;
+    min-width: 400px;
+    max-width: 520px;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .tree .talent {
+    display: block;
+    color: var(--muted);
+    opacity: 0.75;
+  }
+  .tree .talent.left {
+    text-align: right;
+  }
+  .tree .talent.taken {
+    color: var(--text);
+    opacity: 1;
+    font-weight: 600;
+  }
+  .tier {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--axis);
+    border-radius: 50%;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .tier.taken {
+    border-color: var(--series-4);
+    color: var(--series-4);
+  }
+  .attributes {
+    grid-column: 1 / -1;
+    justify-self: center;
+    margin-top: 2px;
+    color: var(--text-2);
   }
 
   .maps {
