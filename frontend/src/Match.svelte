@@ -183,9 +183,11 @@
 
   // ---- leads: Radiant's total minus Dire's, for the whole teams and for each lane
   type Lead = { net_worth: number; xp: number }
+  /** The two lines of a lead chart: key, name, the short name at the line's end, its colour (gold and blue, as in
+   *  the game) */
   const MEASURES = [
-    ['net_worth', 'Net worth'],
-    ['xp', 'Experience'],
+    ['net_worth', 'Net worth', 'Net worth', 'series-4'],
+    ['xp', 'Experience', 'XP', 'series-1'],
   ] as const
   const ahead = (v: number) => (v === 0 ? 'even' : `${v > 0 ? 'Radiant' : 'Dire'} +${number(Math.abs(v))}`)
   /** Radiant's lead among these players at each minute from 0 to `minutes`. */
@@ -207,41 +209,30 @@
       return next && v * next[1] < 0 ? [[x, v], [x + (next[0] - x) * (v / (v - next[1])), 0]] : [[x, v]]
     })
   }
-  /** A lead over time: net worth and experience in their own panels (different units). `bound` fixes both scales,
-   *  so charts drawn side by side can be compared. */
+  /** A lead over time: net worth and experience as two lines on one scale (both run to the same tens of thousands),
+   *  the net worth line filled in the colour of the side ahead. `bound` fixes the scale, so charts drawn side by side
+   *  can be compared. */
   function leadChart(lead: Lead[], bound?: number) {
     const last = lead.length - 1
     return (ink: Ink) => ({
-      title: MEASURES.map(([, text], i) => ({
-        text,
-        left: 48,
-        top: i ? '52%' : 0,
-        textStyle: { color: ink['text-2'], fontSize: 12, fontWeight: 600 },
-      })),
-      grid: [
-        { left: 48, right: 16, top: 26, bottom: '54%' },
-        { left: 48, right: 16, top: '58%', bottom: 28 },
-      ],
-      xAxis: [0, 1].map((gridIndex) => ({
+      grid: { left: 48, right: 76, top: 12, bottom: 28 },
+      xAxis: {
         type: 'value',
-        gridIndex,
         min: 0,
         max: last,
         minInterval: last > 15 ? 5 : 2,
-        axisLabel: { show: gridIndex === 1, color: ink.muted, formatter: '{value}:00' },
+        axisLabel: { color: ink.muted, formatter: '{value}:00' },
         axisLine: { show: false },
         axisTick: { show: false },
         splitLine: { show: false },
-      })),
-      yAxis: [0, 1].map((gridIndex) => ({
+      },
+      yAxis: {
         type: 'value',
-        gridIndex,
         min: bound && -bound,
         max: bound,
         axisLabel: { color: ink.muted, formatter: (v: number) => thousands(Math.abs(v)) },
         splitLine: { lineStyle: { color: ink.grid } },
-      })),
-      axisPointer: { link: [{ xAxisIndex: 'all' }] },
+      },
       tooltip: {
         trigger: 'axis',
         formatter: (params: { axisValue: number }[]) => {
@@ -249,35 +240,33 @@
           return `<b>${minute}:00</b><br>Net worth: ${ahead(lead[minute].net_worth)}<br>Experience: ${ahead(lead[minute].xp)}`
         },
       },
-      // the sign carries the meaning, so the fill colour follows it; the line itself stays neutral
-      series: MEASURES.flatMap(([key, text], i) => {
+      // the sign carries the meaning, so the fill colour follows it; the lines keep their own colours
+      series: MEASURES.flatMap(([key, text, short, color], i) => {
         const points = withCrossings(lead.map((at, minute) => [minute, at[key]]))
-        const panel = { type: 'line', xAxisIndex: i, yAxisIndex: i, showSymbol: false }
+        const line = { type: 'line', showSymbol: false }
         const fill = (name: string, color: string, part: (v: number) => number) => ({
-          ...panel,
+          ...line,
           name,
           data: points.map(([x, v]) => [x, part(v)]),
           lineStyle: { width: 0 },
-          areaStyle: { color, opacity: 0.4 },
+          areaStyle: { color, opacity: 0.3 },
           silent: true,
         })
         return [
           {
-            ...panel,
+            ...line,
             name: text,
             data: points,
-            lineStyle: { width: 2, color: ink['text-2'] },
-            itemStyle: { color: ink['text-2'] },
-            markLine: {
-              silent: true,
-              symbol: 'none',
-              lineStyle: { color: ink.axis, type: 'solid', width: 1 },
-              label: { show: false },
-              data: [{ yAxis: 0 }],
-            },
+            z: 3,
+            lineStyle: { width: 2, color: ink[color] },
+            itemStyle: { color: ink[color] },
+            endLabel: { show: true, formatter: short, color: ink[color], distance: 6 },
+            labelLayout: { moveOverlap: 'shiftY' },
+            markLine: i
+              ? undefined
+              : { silent: true, symbol: 'none', lineStyle: { color: ink.axis, type: 'solid', width: 1 }, label: { show: false }, data: [{ yAxis: 0 }] },
           },
-          fill('Radiant ahead', ink.radiant, (v) => Math.max(v, 0)),
-          fill('Dire ahead', ink.dire, (v) => Math.min(v, 0)),
+          ...(key === 'net_worth' ? [fill('Radiant ahead', ink.radiant, (v) => Math.max(v, 0)), fill('Dire ahead', ink.dire, (v) => Math.min(v, 0))] : []),
         ]
       }),
     })
@@ -605,8 +594,8 @@
       {#if brief}
         <h2 data-block="match.general.lead">Lead</h2>
         <p class="legend" data-block="match.general.lead">
-          <span><i class="swatch radiant"></i>Radiant ahead</span>
-          <span><i class="swatch dire"></i>Dire ahead</span>
+          <span><i class="swatch radiant"></i>Radiant ahead in net worth</span>
+          <span><i class="swatch dire"></i>Dire ahead in net worth</span>
         </p>
         <div class="card chart" data-block="match.general.lead">
           <Chart option={leadChart(leadOf(players, lastMinute))} height={320} label="Radiant's lead over Dire in net worth and in experience over time; above zero Radiant is ahead, below zero Dire" />
@@ -653,8 +642,8 @@
     </p>
     {#if graph === 'lead'}
     <p class="legend">
-      <span><i class="swatch radiant"></i>Radiant ahead</span>
-      <span><i class="swatch dire"></i>Dire ahead</span>
+      <span><i class="swatch radiant"></i>Radiant ahead in net worth</span>
+      <span><i class="swatch dire"></i>Dire ahead in net worth</span>
     </p>
     <div class="card chart">
       <Chart option={leadChart(leadOf(players, lastMinute))} height={320} label="Radiant's lead over Dire in net worth and in experience over time; above zero Radiant is ahead, below zero Dire" />

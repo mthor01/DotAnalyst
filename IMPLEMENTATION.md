@@ -591,7 +591,7 @@ How often the game was won after a won, an even and a lost lane: the matches sho
 
 ### Lead charts
 
-A team's lead is Radiant's sum minus Dire's, per minute. The laning table and lane charts use minute 10, or the last minute of a shorter game.
+A team's lead is Radiant's sum minus Dire's, per minute. The laning table and lane charts use minute 10, or the last minute of a shorter game. Every lead chart (match page: General on a team page, Graphs, Laning) draws net worth (gold line) and experience (blue line) on one scale, each named at its end; the area between the net worth line and zero is in the colour of the side ahead in net worth. One scale works because both leads run to the same tens of thousands.
 
 ## Settings (Settings page)
 
