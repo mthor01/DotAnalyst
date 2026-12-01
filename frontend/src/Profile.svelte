@@ -252,7 +252,6 @@
       ['Last hits', at10('last_hits_at_10'), ''],
       ['Denies', at10('denies_at_10'), ''],
       ['Net worth', at10('net_worth_at_10'), ''],
-      ['Experience', at10('xp_at_10'), ''],
       ['Camps pulled', at10('camps_pulled_by_10'), 'tenths'],
     ]],
     ['Fights', [

@@ -205,16 +205,8 @@
       return lead
     })
   }
-  /** Adds the point where a series crosses zero, so a fill clipped at zero ends exactly on the line. */
-  function withCrossings(points: number[][]): number[][] {
-    return points.flatMap(([x, v], i) => {
-      const next = points[i + 1]
-      return next && v * next[1] < 0 ? [[x, v], [x + (next[0] - x) * (v / (v - next[1])), 0]] : [[x, v]]
-    })
-  }
-  /** A lead over time: net worth and experience as two lines on one scale (both run to the same tens of thousands),
-   *  the net worth line filled in the colour of the side ahead. `bound` fixes the scale, so charts drawn side by side
-   *  can be compared. */
+  /** A lead over time: net worth and experience as two lines on one scale (both run to the same tens of thousands);
+   *  above zero Radiant is ahead. `bound` fixes the scale, so charts drawn side by side can be compared. */
   function leadChart(lead: Lead[], bound?: number) {
     const last = lead.length - 1
     return (ink: Ink) => ({
@@ -239,39 +231,23 @@
       tooltip: {
         trigger: 'axis',
         formatter: (params: { axisValue: number }[]) => {
-          const minute = Math.min(last, Math.round(params[0].axisValue)) // a fill may add a point between minutes
+          const minute = Math.min(last, Math.round(params[0].axisValue))
           return `<b>${minute}:00</b><br>Net worth: ${ahead(lead[minute].net_worth)}<br>Experience: ${ahead(lead[minute].xp)}`
         },
       },
-      // the sign carries the meaning, so the fill colour follows it; the lines keep their own colours
-      series: MEASURES.flatMap(([key, text, short, color], i) => {
-        const points = withCrossings(lead.map((at, minute) => [minute, at[key]]))
-        const line = { type: 'line', showSymbol: false }
-        const fill = (name: string, color: string, part: (v: number) => number) => ({
-          ...line,
-          name,
-          data: points.map(([x, v]) => [x, part(v)]),
-          lineStyle: { width: 0 },
-          areaStyle: { color, opacity: 0.3 },
-          silent: true,
-        })
-        return [
-          {
-            ...line,
-            name: text,
-            data: points,
-            z: 3,
-            lineStyle: { width: 2, color: ink[color] },
-            itemStyle: { color: ink[color] },
-            endLabel: { show: true, formatter: short, color: ink[color], distance: 6 },
-            labelLayout: { moveOverlap: 'shiftY' },
-            markLine: i
-              ? undefined
-              : { silent: true, symbol: 'none', lineStyle: { color: ink.axis, type: 'solid', width: 1 }, label: { show: false }, data: [{ yAxis: 0 }] },
-          },
-          ...(key === 'net_worth' ? [fill('Radiant ahead', ink.radiant, (v) => Math.max(v, 0)), fill('Dire ahead', ink.dire, (v) => Math.min(v, 0))] : []),
-        ]
-      }),
+      series: MEASURES.map(([key, text, short, color], i) => ({
+        type: 'line',
+        showSymbol: false,
+        name: text,
+        data: lead.map((at, minute) => [minute, at[key]]),
+        lineStyle: { width: 2, color: ink[color] },
+        itemStyle: { color: ink[color] },
+        endLabel: { show: true, formatter: short, color: ink[color], distance: 6 },
+        labelLayout: { moveOverlap: 'shiftY' },
+        markLine: i
+          ? undefined
+          : { silent: true, symbol: 'none', lineStyle: { color: ink.axis, type: 'solid', width: 1 }, label: { show: false }, data: [{ yAxis: 0 }] },
+      })),
     })
   }
 
@@ -664,10 +640,7 @@
     {#if hasReplay}
       {#if brief}
         <h2 data-block="match.general.lead">Lead</h2>
-        <p class="legend" data-block="match.general.lead">
-          <span><i class="swatch radiant"></i>Radiant ahead in net worth</span>
-          <span><i class="swatch dire"></i>Dire ahead in net worth</span>
-        </p>
+        <p class="muted" data-block="match.general.lead">Above zero Radiant is ahead, below zero Dire.</p>
         <div class="card chart" data-block="match.general.lead">
           <Chart option={leadChart(leadOf(players, lastMinute))} height={320} label="Radiant's lead over Dire in net worth and in experience over time; above zero Radiant is ahead, below zero Dire" />
         </div>
@@ -712,10 +685,7 @@
       </span>
     </p>
     {#if graph === 'lead'}
-    <p class="legend">
-      <span><i class="swatch radiant"></i>Radiant ahead in net worth</span>
-      <span><i class="swatch dire"></i>Dire ahead in net worth</span>
-    </p>
+    <p class="muted">Above zero Radiant is ahead, below zero Dire.</p>
     <div class="card chart">
       <Chart option={leadChart(leadOf(players, lastMinute))} height={320} label="Radiant's lead over Dire in net worth and in experience over time; above zero Radiant is ahead, below zero Dire" />
     </div>
@@ -756,7 +726,7 @@
             <span class="heroes">{@render icons(sides[1])}</span>
           </div>
           {#if lead && now}
-            <p class="standing">{ahead(now.net_worth)} net worth, {ahead(now.xp)} experience at {laneMinute}:00</p>
+            <p class="standing">{ahead(now.net_worth)} net worth at {laneMinute}:00</p>
             <Chart option={leadChart(lead, laneBound)} height={230} label="{LANES[lane]} lane: Radiant's lead over Dire in net worth and experience, minute by minute" />
           {:else}
             <p class="standing muted">{sides[0].length || sides[1].length ? 'Only one team had heroes in this lane.' : 'No hero spent the laning stage here.'}</p>
@@ -770,7 +740,7 @@
         <thead>
           <tr>
             <th>Hero at {laneMinute}:00</th><th>Lane</th><th class="num">Last hits</th><th class="num">Denies</th>
-            <th class="num">Net worth</th><th class="num">Experience</th><th class="num">Camps stacked</th>
+            <th class="num">Net worth</th><th class="num">Camps stacked</th>
             <th class="num" title="Worked out from lane creeps and neutral creeps killing each other: the replay does not record a pull">Camps pulled<Experimental what="Camps pulled" /></th><th class="num" title="Worked out from who stood at a lotus pool while it had lotuses: the replay does not record the pick-up">Lotuses collected<Experimental what="Lotuses collected" /></th>
           </tr>
         </thead>
@@ -785,7 +755,6 @@
                 <td class="num">{number(at?.last_hits)}</td>
                 <td class="num">{number(at?.denies)}</td>
                 <td class="num">{number(at?.net_worth)}</td>
-                <td class="num">{number(at?.xp)}</td>
                 <td class="num">{number(at?.camps_stacked)}</td>
                 <td class="num">{number(at?.camps_pulled)}</td>
                 <td class="num">{number(at?.lotuses)}</td>
