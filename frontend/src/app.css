@@ -217,7 +217,7 @@ nav a[aria-current='page'] {
 .panel .roles button:hover img {
   opacity: 1;
 }
-/* the heroes played, most played first, under All heroes; a long list scrolls so the panel stays on the screen */
+/* the heroes played, most played first, under All heroes and the search box; a long list scrolls so the panel stays on the screen */
 .panel .heroes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
@@ -240,9 +240,13 @@ nav a[aria-current='page'] {
 .panel .heroes button:hover img {
   opacity: 1;
 }
-.panel .spans {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.panel .search {
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 6px 10px;
+  color: var(--text);
+  background: var(--page);
+  border: 0;
 }
 /* a dropdown that looks like the button rows around it: flat on the page colour, a drawn chevron */
 :is(.panel, .filterbox) select {
@@ -264,12 +268,6 @@ nav a[aria-current='page'] {
 }
 :is(.panel, .filterbox) select option {
   background: var(--surface);
-}
-.panel .day {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 6px;
 }
 /* how many matches the filters select, at the panel's top */
 .panel .selected {

@@ -46,9 +46,10 @@ def conditions(
     lobby_type: int | None = None,
     league_id: int | None = None,
     hero_id: int | None = None,
+    parsed: bool = False,
 ) -> list:
     """SQL conditions for the filters every view shares. Dates are local days, both inclusive; `hero_id` is the
-    player's own hero."""
+    player's own hero; `parsed` keeps only the matches with a parsed replay."""
     found = [MatchPlayer.account_id == account_id, *between(Match.start_time, date_from, date_to)]
     if league_id is not None:
         found.append(Match.match_id.in_(select(LeagueMatch.match_id).where(LeagueMatch.league_id == league_id)))
@@ -58,6 +59,8 @@ def conditions(
         found.append(Match.lobby_type == lobby_type)
     if hero_id is not None:
         found.append(MatchPlayer.hero_id == hero_id)
+    if parsed:
+        found.append(Match.replay_state == "parsed")
     return found
 
 

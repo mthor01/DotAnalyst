@@ -97,8 +97,8 @@ export const DESIGN: Part[] = [
     part('match.fights', 'Teamfights'),
   ]), group: true },
   part('filters', 'Filter panel', within('filters', [
-    ['matches', 'Matches'], ['role', 'Role'], ['queue', 'Queue'], ['lobby', 'Lobby'], ['mode', 'Mode'], ['hero', 'Hero'],
-    ['time', 'Time'], ['tournament', 'Tournament'],
+    ['matches', 'Matches'], ['replays', 'Replays'], ['role', 'Role'], ['queue', 'Queue'], ['lobby', 'Lobby'], ['mode', 'Mode'],
+    ['hero', 'Hero'], ['tournament', 'Tournament'],
   ])),
 ] // prettier-ignore
 

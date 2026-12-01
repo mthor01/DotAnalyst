@@ -36,16 +36,8 @@
   let accounts = $state<Account[]>([])
   let error = $state('')
   let filters = $state({ account_id: '', lobby_type: '', game_mode: '', hero_id: '' })
-  // a number is that many months back from today; only "dates" uses the From and To days
-  // a Map: an object puts the numeric keys first, whatever order they are written in, and All time goes top left
-  const SPANS = new Map([['all', 'All time'], ['1', 'Last month'], ['3', 'Last 3 months'], ['6', 'Last 6 months'], ['12', 'Last year'], ['dates', 'Dates…']])
-  // season and time: the team pages keep their own, so a team's season does not narrow the profile
-  const times = $state({
-    player: { league_id: '', span: 'all', date_from: '', date_to: '' },
-    team: { league_id: '', span: 'all', date_from: '', date_to: '' },
-  })
-  const time = $derived(league ? times.team : times.player)
-  // the player's own filters, sent as position, party and last; the league pages have none of them
+  let season = $state('') // a team page's Tournament filter; the profile and the comparison take every game
+  // the player's own filters, sent as position, party, parsed and last; the league pages have none of them
   const SIZES = [25, 100, 500, 0] // 0: every match
   /** The role picker: a short name, a long one and the positions it takes in (see Position 1–5 in IMPLEMENTATION.md) */
   const ROLES: [string, string, (1 | 2 | 3 | 4 | 5)[]][] = [
@@ -59,39 +51,34 @@
     ['Supports', 'Supports (pos 4–5)', [4, 5]],
   ]
   const QUEUES = ['Both', 'Solo', 'Party'] // see Solo or party in IMPLEMENTATION.md
-  const own = $state({ size: 100, role: 0, queue: 0 })
+  const own = $state({ size: 100, role: 0, queue: 0, parsed: false })
   // the hero filter offers only the heroes played: the account's, or every account's on the pages that show them all
   const heroes = $derived(
     ALL_ACCOUNTS.includes(page)
       ? [...new Set(accounts.flatMap((a) => a.heroes))]
       : (accounts.find((a) => String(a.account_id) === filters.account_id)?.heroes ?? []),
   )
+  let heroSearch = $state('')
+  const shownHeroes = $derived(heroes.filter((id) => heroName(id).toLowerCase().includes(heroSearch.trim().toLowerCase())))
   // another account may never have played the picked hero: its grid has no button to take it back off
   $effect(() => {
     if (filters.hero_id && !heroes.includes(Number(filters.hero_id))) filters.hero_id = ''
   })
   const showFilters = $derived(!matchId && !(league && !teamId) && page !== 'queue' && page !== 'settings' && !isHidden('filters'))
-  function monthsAgo(n: number) {
-    const day = new Date()
-    day.setMonth(day.getMonth() - n)
-    return day.toLocaleDateString('en-CA') // YYYY-MM-DD in local time, what the API takes
-  }
 
   /** The query's parameters that each filter of the panel sets, by the filter's Design id */
   const HIDES: Record<string, string> = {
     lobby_type: 'filters.lobby', game_mode: 'filters.mode', hero_id: 'filters.hero', league_id: 'filters.tournament',
-    date_from: 'filters.time', date_to: 'filters.time',
   }
   // every view takes the same filters, so they travel as one query string
   const query = $derived.by(() => {
-    const { span, ...dates } = time
-    const sent = { ...filters, ...dates }
-    if (span !== 'dates') [sent.date_from, sent.date_to] = [span === 'all' ? '' : monthsAgo(Number(span)), '']
+    const sent = { ...filters, league_id: league ? season : '' }
     // a filter hidden in the Design settings counts as its default, so nothing narrows the page unseen
     const pairs: [string, string][] = Object.entries(sent).filter(([k, v]) => v !== '' && !(k in HIDES && isHidden(HIDES[k])))
     if (!league) {
       if (!isHidden('filters.role')) pairs.push(...ROLES[own.role][2].map((p): [string, string] => ['position', String(p)]))
       if (own.queue && !isHidden('filters.queue')) pairs.push(['party', String(own.queue === 2)])
+      if (own.parsed && !isHidden('filters.replays')) pairs.push(['parsed', 'true'])
       const size = isHidden('filters.matches') ? 100 : own.size
       if (size) pairs.push(['last', String(size)])
     }
@@ -99,6 +86,11 @@
   })
 
   const loadAccounts = async () => (accounts = await get<Account[]>('accounts'))
+  /** The logo: the main profile's Overview (its link goes to #profile), whichever account was shown */
+  function toMain() {
+    const main = prefs.s?.main_account
+    if (main && accounts.some((a) => String(a.account_id) === main)) filters.account_id = main
+  }
   Promise.all([loadAccounts(), loadConstants(), loadSettings()]).then(
     ([found]) => {
       // the main profile from the settings, else the one picked last
@@ -216,7 +208,7 @@
 
 <main>
   <header class="top">
-    <h1><a class="brand" href="#"><img src="/logo.png" alt="DotAnalyst" width="209" height="32" /></a></h1>
+    <h1><a class="brand" href="#profile" onclick={toMain}><img src="/logo.png" alt="DotAnalyst" width="209" height="32" /></a></h1>
     <nav aria-label="Pages">
       {#each NAV as id}
         <a href="#{id}" data-block={id} aria-current={(teamId || leagueId ? id === 'tournaments' : !matchId && page === id) ? 'page' : undefined}>{PAGES[id]}</a>
@@ -252,7 +244,7 @@
 
   <div class="layout" class:paneled={showFilters} style:--below-tabs="{belowTabs}px">
   {#if showFilters}
-    <!-- every tab below takes all of these. A team page takes only the time and the season: its games are league games -->
+    <!-- every tab below takes all of these. A team page takes only the season: its games are league games -->
     <aside class="panel" class:folded={!filtersOpen} aria-label="Filters">
       <button class="action fold" aria-expanded={filtersOpen} onclick={() => (filtersOpen = !filtersOpen)}>Filters {filtersOpen ? '▴' : '▾'}</button>
       {#if selected}
@@ -266,6 +258,13 @@
           <h3>Matches</h3>
           <div class="choice" role="group" aria-label="How many of the newest matches">
             {#each SIZES as n}<button aria-pressed={own.size === n} onclick={() => (own.size = n)}>{n || 'All'}</button>{/each}
+          </div>
+        </section>
+        <section data-block="filters.replays">
+          <h3>Replays</h3>
+          <div class="choice" role="group" aria-label="Which matches by replay">
+            <button aria-pressed={!own.parsed} onclick={() => (own.parsed = false)}>All matches</button>
+            <button aria-pressed={own.parsed} onclick={() => (own.parsed = true)}>Parsed only</button>
           </div>
         </section>
         <section data-block="filters.role">
@@ -302,10 +301,11 @@
           </select>
         </section>
         <section data-block="filters.hero">
-          <h3>Hero</h3>
+          <h3><label for="hero-search">Hero</label></h3>
+          <input id="hero-search" class="search" type="search" bind:value={heroSearch} placeholder="Search heroes" autocomplete="off" />
           <div class="choice heroes" role="group" aria-label="Hero">
             <button class="all" aria-pressed={filters.hero_id === ''} onclick={() => (filters.hero_id = '')}>All heroes</button>
-            {#each heroes as id}
+            {#each shownHeroes as id}
               <button aria-pressed={filters.hero_id === String(id)} onclick={() => (filters.hero_id = String(id))}>
                 <img src={heroIcon(id)} alt={heroName(id)} title={heroName(id)} width="24" height="24" />
               </button>
@@ -313,22 +313,10 @@
           </div>
         </section>
       {/if}
-      <section data-block="filters.time">
-        <h3>Time</h3>
-        <div class="choice spans" role="group" aria-label="Time">
-          {#each SPANS as [id, name]}
-            <button aria-pressed={time.span === id} onclick={() => (time.span = id)}>{name}</button>
-          {/each}
-        </div>
-        {#if time.span === 'dates'}
-          <label class="day">From <input type="date" bind:value={time.date_from} /></label>
-          <label class="day">To <input type="date" bind:value={time.date_to} /></label>
-        {/if}
-      </section>
       {#if league}<!-- a team's season; the profile and the comparison take every game -->
         <section data-block="filters.tournament">
           <h3><label for="tournament">Tournament</label></h3>
-          <select id="tournament" bind:value={time.league_id}>
+          <select id="tournament" bind:value={season}>
             <option value="">All games</option>
             {#each Object.entries(constants.leagues).reverse() as [id, name]}<option value={id}>{name}</option>{/each}
           </select>

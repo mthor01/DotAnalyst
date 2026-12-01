@@ -158,6 +158,9 @@ def test_filters(session):
     store_league_match(session, {**MATCHES[1], "leagueid": 9002})  # match 2 was a league game
     assert found(league_id=9002) == [2]
     assert found(league_id=9003) == []
+    session.get(Match, 2).replay_state = "parsed"
+    assert found(parsed=True) == [2]
+    assert found(parsed=False) == [3, 2, 1]  # every match
 
 
 def test_teammates_counts_only_same_team_and_tracked(session):
@@ -539,6 +542,8 @@ def test_last_keeps_the_newest_matches_of_the_other_filters(session):
     newest = lambda last, **shared: queries.narrowed(session, queries.conditions(ME, **shared), last=last)
     assert ids(queries.matches(session, newest(2))) == [3, 2]
     assert ids(queries.matches(session, newest(1, game_mode=22))) == [2]
+    session.get(Match, 1).replay_state = "parsed"
+    assert ids(queries.matches(session, newest(1, parsed=True))) == [1]  # the newest parsed one, not the parsed among the newest
     # match 3 is the newest: lost, the friend on my team
     assert queries.teammates(session, newest(1)) == [{"account_id": FRIEND, "label": "friend", "avatar": None, "games": 1, "wins": 0}]
     assert {r["hero_id"] for r in queries.matchups(session, newest(1))} == set(range(2, 11))
