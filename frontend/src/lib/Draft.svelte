@@ -1,11 +1,23 @@
 <script lang="ts">
-  import { heroIcon, heroName, heroPortrait } from './constants.svelte'
+  import { heroName, heroPortrait } from './constants.svelte'
 
-  type Turn = { hero_id: number; pick: boolean; radiant: boolean; n: number }
+  type Turn = { hero_id: number; pick: boolean; radiant: boolean | null; n: number }
   /** captains: the draft as the game shows it: Radiant's heroes left, Dire's right, the turn numbers down the middle;
-   *  otherwise only the bans and the order of the picks. notes: a word under each side's name. wide: a captains draft
-   *  laid out left to right, Radiant's turns above Dire's, for a page that has the whole width for it. */
-  let { draft, captains, notes, wide = false }: { draft: { hero_id: number; pick: boolean; radiant: boolean }[]; captains: boolean; notes?: [string, string]; wide?: boolean } = $props()
+   *  otherwise the bans, then the picks by pick phase. notes: a word under each side's name. wide: a captains draft
+   *  laid out left to right, Radiant's turns above Dire's, for a page that has the whole width for it. fewBans: a
+   *  ranked game whose bans are Steam's, which lists only some of the 16. */
+  let { draft, captains, notes, wide = false, fewBans = false }: {
+    draft: { hero_id: number; pick: boolean; radiant: boolean | null }[]; captains: boolean; notes?: [string, string]; wide?: boolean; fewBans?: boolean
+  } = $props()
+  const bans = $derived(draft.filter((d) => !d.pick))
+  /** Ranked All Pick picks in three phases: two heroes a side, two more, then one. Picks that do not fall that way
+   *  (another mode, a game without ten picks) stay one list. */
+  const phases = $derived.by(() => {
+    const picks = draft.filter((d) => d.pick)
+    const split = [picks.slice(0, 4), picks.slice(4, 8), picks.slice(8)]
+    const fits = picks.length === 10 && split.every((phase, i) => phase.filter((d) => d.radiant).length === (i < 2 ? 2 : 1))
+    return fits ? split : [picks]
+  })
 
   const turns = $derived<Turn[]>(draft.map((d, i) => ({ ...d, n: i + 1 })))
   /** A turn shares its row with the next when that is the other side's turn of the same kind (both picks or both
@@ -53,27 +65,36 @@
     </ol>
   </div>
 {:else}
-  <dl class="simple">
-    <dt>Banned</dt>
-    <dd>
-      {#each turns.filter((t) => !t.pick) as t}
-        <img class="icon" src={heroIcon(t.hero_id)} alt={heroName(t.hero_id)} title={heroName(t.hero_id)} width="32" height="32" loading="lazy" />
+  <!-- the bans, then a box per pick phase with Radiant's picks left and Dire's right -->
+  <div class="phases">
+    <section class="box bans">
+      <h4>Bans</h4>
+      {#if bans.length}
+        <ul aria-label="Banned heroes">
+          {#each bans as b}
+            <li class="banned"><img src={heroPortrait(b.hero_id)} alt="Banned: {heroName(b.hero_id)}" title="Banned: {heroName(b.hero_id)}" loading="lazy" /></li>
+          {/each}
+        </ul>
       {:else}
-        <span class="muted">No bans</span>
-      {/each}
-    </dd>
-    <dt>Picks</dt>
-    <dd>
-      <ol aria-label="Picks in order">
-        {#each turns.filter((t) => t.pick) as t, i}
-          <li class:dire={!t.radiant} title={`${i + 1}. ${t.radiant ? 'Radiant' : 'Dire'}: ${heroName(t.hero_id)}`}>
-            <span class="n">{i + 1}</span>
-            <img src={heroPortrait(t.hero_id)} alt={`${t.radiant ? 'Radiant' : 'Dire'}: ${heroName(t.hero_id)}`} loading="lazy" />
-          </li>
-        {/each}
-      </ol>
-    </dd>
-  </dl>
+        <p class="muted">No bans</p>
+      {/if}
+      {#if fewBans}<p class="muted note">Steam lists only {bans.length} of a ranked game's 16 bans; the rest come from the replay, for replays parsed since December 2026.</p>{/if}
+    </section>
+    {#each phases as phase, i}
+      <section class="box">
+        <h4>{phases.length > 1 ? `Pick phase ${i + 1}` : 'Picks'}</h4>
+        <div class="sides">
+          {#each [true, false] as radiant}
+            <ol aria-label="{radiant ? 'Radiant' : 'Dire'} picks">
+              {#each phase.filter((d) => d.radiant === radiant) as d}
+                <li class:dire={!radiant}><img src={heroPortrait(d.hero_id)} alt="{radiant ? 'Radiant' : 'Dire'}: {heroName(d.hero_id)}" title="{radiant ? 'Radiant' : 'Dire'}: {heroName(d.hero_id)}" loading="lazy" /></li>
+              {/each}
+            </ol>
+          {/each}
+        </div>
+      </section>
+    {/each}
+  </div>
 {/if}
 
 <style>
@@ -241,28 +262,29 @@
     right: auto;
   }
 
-  .simple {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 10px 16px;
-    align-items: center;
-    margin: 0;
-  }
-  .simple dt {
-    color: var(--muted);
-  }
-  .simple dd {
+  /* the bans take what width there is, the pick phases only what their two columns need */
+  .phases {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
-    margin: 0;
+    gap: 8px;
   }
-  .icon {
-    border-radius: 3px;
-    filter: grayscale(1);
-    opacity: 0.7;
+  .box {
+    flex: none;
+    padding: 8px 12px 12px;
+    border-radius: 6px;
+    background: var(--surface);
   }
-  .simple ol {
+  .box.bans {
+    flex: 1 1 300px;
+  }
+  .box h4 {
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-2);
+  }
+  .phases ul,
+  .phases ol {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -270,23 +292,51 @@
     padding: 0;
     list-style: none;
   }
-  .simple li {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    font-size: 11px;
-    color: var(--muted);
-  }
-  /* the side as a bar under the hero */
-  .simple li img {
-    width: 64px;
+  .phases img {
+    display: block;
+    width: 56px;
     aspect-ratio: 16 / 9;
     border-radius: 3px;
-    border-bottom: 3px solid var(--radiant);
     background: #000;
   }
-  .simple li.dire img {
+  /* a ban: grey, struck through from corner to corner */
+  .banned {
+    position: relative;
+  }
+  .banned img {
+    filter: grayscale(1);
+    opacity: 0.55;
+  }
+  .banned::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to top right,
+      transparent calc(50% - 1.5px),
+      var(--dire) calc(50% - 1.5px),
+      var(--dire) calc(50% + 1.5px),
+      transparent calc(50% + 1.5px)
+    );
+    pointer-events: none;
+  }
+  .note {
+    margin: 8px 0 0;
+    font-size: 12px;
+  }
+  /* Radiant's column, then Dire's; the side as a bar under each hero */
+  .sides {
+    display: grid;
+    grid-template-columns: repeat(2, 56px);
+    gap: 10px;
+  }
+  .sides ol {
+    flex-direction: column;
+  }
+  .sides img {
+    border-bottom: 3px solid var(--radiant);
+  }
+  .sides li.dire img {
     border-bottom-color: var(--dire);
   }
 </style>

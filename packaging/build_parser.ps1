@@ -48,6 +48,38 @@ $listen = 'new InetSocketAddress(Integer.valueOf("5600"))'
 if (-not $code.Contains($listen)) { throw "Main.java no longer has $listen; update the localhost patch in $PSCommandPath" }
 [IO.File]::WriteAllText($main, $code.Replace($listen, 'new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 5600)'))
 
+# Ranked All Pick keeps its bans in m_vecNewBannedHeroes: 16 as the draft starts, then any hero two players picked at
+# once. odota's draft code reads only the older ban slots, which ranked games leave empty, and Steam's answer lists
+# only some of the 16: give each one as a ranked_ban event (hero_id, value = the pick phase), see dotanalyst/derive.py
+$parse = Join-Path $src "src\main\java\opendota\Parse.java"
+$code = [IO.File]::ReadAllText($parse)
+$field = 'boolean[] draftOrderProcessed = new boolean[24];'
+$draft = '// Picks and ban are not in order due to draft change rules changes between'
+foreach ($anchor in $field, $draft) {
+    if (-not $code.Contains($anchor)) { throw "Parse.java no longer has '$anchor'; update the ranked ban patch in $PSCommandPath" }
+}
+$bans = @'
+// DotAnalyst: ranked All Pick's bans, each once
+                Number newBans = getEntityProperty(grp, "m_pGameRules.m_vecNewBannedHeroes", null);
+                for (int i = rankedBans; newBans != null && i < newBans.intValue(); i++) {
+                    Number hero = getEntityProperty(grp, "m_pGameRules.m_vecNewBannedHeroes.%i", i);
+                    if (hero == null || hero.intValue() <= 0) {
+                        break;
+                    }
+                    Entry ban = new Entry(time);
+                    ban.type = "ranked_ban";
+                    ban.hero_id = hero.intValue();
+                    Number phase = getEntityProperty(grp, "m_pGameRules.m_nAllDraftPhase", null);
+                    ban.value = phase == null ? null : phase.intValue();
+                    output(ban);
+                    rankedBans = i + 1;
+                }
+
+
+'@
+$code = $code.Replace($field, "$field`n    int rankedBans = 0; // DotAnalyst: ranked bans given so far").Replace($draft, $bans + $draft)
+[IO.File]::WriteAllText($parse, $code)
+
 & "$maven\bin\mvn.cmd" -q -f "$src\pom.xml" clean package
 if ($LASTEXITCODE) { throw "maven build failed" }
 $jar = Join-Path $src "target\stats-0.1.0.jar"

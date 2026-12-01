@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from dotanalyst import queries
 from dotanalyst.db import (
-    AbilityUpgrade, Base, Building, Death, Derived, Lane, Match, MatchPlayer, PlayerMinute, Purchase, Teamfight, TeamfightPlayer, Tormentor, Ward,
+    AbilityUpgrade, Ban, Base, Building, Death, Derived, Lane, Match, MatchPlayer, PlayerMinute, Purchase, Teamfight, TeamfightPlayer, Tormentor, Ward,
     Metric, WisdomRune,
 )  # fmt: skip
 from dotanalyst.derive import (
@@ -245,6 +245,17 @@ def test_tormentors():
     ]
 
 
+def test_ranked_bans():
+    """The fixture is no ranked game: a made-up log of the parser's ranked bans. The game bans 16 heroes as the draft
+    starts and, in a pick phase, a hero two players picked at once."""
+    events = [{"type": "ranked_ban", "time": -241, "hero_id": hero, "value": 0} for hero in (50, 77, 54)]
+    events.append({"type": "ranked_ban", "time": -219, "hero_id": 30, "value": 1})
+    assert derive(events)[Ban] == [
+        {"hero_id": 50, "time": -241}, {"hero_id": 77, "time": -241}, {"hero_id": 54, "time": -241},
+        {"hero_id": 30, "time": -219},
+    ]  # fmt: skip
+
+
 def test_recompute_is_repeatable_and_feeds_the_match_query():
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
@@ -265,7 +276,7 @@ def test_recompute_is_repeatable_and_feeds_the_match_query():
         done, problems = recompute(session, FIXTURES)
         assert done == 1 and len(problems) == 1 and "match 1" in problems[0]
         first = counts()
-        assert all(n for model, n in zip(TABLES, first) if model is not Tormentor)  # the game ended before 20:00
+        assert all(n for model, n in zip(TABLES, first) if model not in (Tormentor, Ban))  # the game ended before 20:00; no ranked game
         recompute(session, FIXTURES)
         assert counts() == first
 

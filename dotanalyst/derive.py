@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from . import queries
 from .db import (
-    DATA, TABLES, AbilityUpgrade, Building, Death, Derived, Lane, Match, MatchPlayer, Metric, PlayerMinute, Purchase,
+    DATA, TABLES, AbilityUpgrade, Ban, Building, Death, Derived, Lane, Match, MatchPlayer, Metric, PlayerMinute, Purchase,
     Recipe, Teamfight, TeamfightPlayer, Tormentor, Ward, WisdomRune,
 )  # fmt: skip
 from .metrics import METRICS
@@ -21,6 +21,7 @@ USED = {
     "interval", "player_slot", "death_tick", "obs", "sen", "obs_left", "sen_left",
     "DOTA_COMBATLOG_DEATH", "DOTA_COMBATLOG_DAMAGE", "DOTA_COMBATLOG_HEAL", "DOTA_COMBATLOG_PURCHASE",
     "DOTA_ABILITY_LEVEL", "CHAT_MESSAGE_RUNE_PICKUP", "CHAT_MESSAGE_MINIBOSS_KILL",
+    "ranked_ban",  # our parser's own event, see packaging/build_parser.ps1
 }  # fmt: skip
 # the two lotus pools, in map cells: where heroes stood at the moment three lotuses became a great one (240 replays)
 LOTUS_POOLS = ((70.3, 161.3), (186.0, 93.5))
@@ -489,6 +490,7 @@ def derive(events: list[dict], recipes: dict[str, list[str]] | None = None) -> d
         TeamfightPlayer: fight_player_rows,
         Ward: wards(log),
         Building: buildings(log),
+        Ban: [{"hero_id": e["hero_id"], "time": e["time"]} for e in log.events if e["type"] == "ranked_ban"],
         Lane: lanes(log),
         Tormentor: tormentors(log),
         WisdomRune: wisdom_runes(log, death_rows),

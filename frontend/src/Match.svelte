@@ -86,6 +86,7 @@
   const hasReplay = $derived(!!match?.player_minute.length)
   const hasDraft = $derived(!!match?.draft.length && (draft || !brief))
   const captains = $derived(match?.game_mode === 2) // only Captains Mode has a draft worth a tab; other games show the pick order
+  const RANKED = 7 // lobby_type
   const tabs = $derived(Object.entries(TABS).filter(([id]) => (id === 'general' || (id === 'draft' ? hasDraft && captains : hasReplay)) && !isHidden(`match.${id}`)))
   // the tab picked, else the first one there and not hidden on the Design page
   const shown = $derived(brief ? 'general' : tabs.some(([id]) => id === tab) ? tab : ((tabs[0]?.[0] ?? 'general') as keyof typeof TABS))
@@ -557,9 +558,9 @@
     <!-- the pick order and the lane map stand side by side, each taking what it needs, and stack on a narrow screen -->
     <div class="pair">
     {#if !brief && hasDraft && !captains}
-      <section data-block="match.general.picks">
-        <h2>Pick order</h2>
-        <Draft draft={match.draft} captains={false} />
+      <section class="picks" data-block="match.general.picks">
+        <h2>Draft</h2>
+        <Draft draft={match.draft} captains={false} fewBans={match.lobby_type === RANKED && !match.all_bans} />
       </section>
     {/if}
     {#if hasReplay}
@@ -998,8 +999,9 @@
     align-items: start;
     gap: 0 48px;
   }
-  .pair > :not(section) {
-    flex-basis: 100%; /* the lead chart and the no-replay note keep the whole width */
+  .pair > :not(section),
+  .pair .picks {
+    flex-basis: 100%; /* the lead chart, the no-replay note and the draft's row of boxes keep the whole width */
   }
   .pair .lanes {
     flex: 1 1 360px;

@@ -21,6 +21,7 @@ SCOREBOARD = (
     "xp_per_min", "net_worth", "level", "hero_damage", "tower_damage", "hero_healing", "items",
 )  # fmt: skip
 AVERAGED = ("kills", "deaths", "assists", "last_hits", "gold_per_min", "xp_per_min")  # of a league player on a hero
+CAPTAINS_MODE = 2  # game_mode
 RECENT = 10  # a team's newest games, whose most frequent five players are its main stack
 TEAMMATE_MATCHES, TEAMMATE_GAMES = 500, 10  # "add teammates": this many games together in the newest this many
 PARTY_TOGETHER = 5  # matches on the same team after which a teammate counts as someone the player queues with
@@ -327,10 +328,6 @@ def match(session: Session, match_id: int) -> dict | None:
         "match_id": match_id, "start_time": found.start_time, "duration": found.duration,
         "radiant_win": found.radiant_win, "game_mode": found.game_mode, "lobby_type": found.lobby_type,
         "replay_state": found.replay_state or "none", "players": players,
-        "draft": [
-            {"hero_id": b["hero_id"], "pick": b["is_pick"], "radiant": b["team"] == 0}
-            for b in sorted(found.raw_json.get("picks_bans") or [], key=lambda b: b["order"])
-        ],
     }  # fmt: skip
     for model in TABLES:
         table = model.__table__
@@ -338,6 +335,19 @@ def match(session: Session, match_id: int) -> dict | None:
         # primary key order is insertion order for the id tables and (player, minute) order for the rest
         statement = select(*columns).where(table.c.match_id == match_id).order_by(*table.primary_key.columns)
         result[table.name] = _rows(session, statement)
+    # Steam lists a hero two players picked at once as one side's pick, though the game banned it: a pick nobody
+    # plays is a ban. Outside Captains Mode Steam also lists only some of the bans, the replay all of them
+    played = {p["hero_id"] for p in players}
+    steam = sorted(found.raw_json.get("picks_bans") or [], key=lambda b: b["order"])
+    turn = lambda b, pick: {"hero_id": b["hero_id"], "pick": pick, "radiant": b["team"] == 0}  # noqa: E731
+    result["all_bans"] = bool(result["bans"]) and found.game_mode != CAPTAINS_MODE
+    if found.game_mode == CAPTAINS_MODE:  # turn by turn, as drafted
+        result["draft"] = [turn(b, b["is_pick"] and b["hero_id"] in played) for b in steam]
+    else:  # Steam lists every pick before the bans, which came first: the bans, then the double picks, then the picks
+        bans = [turn(b, False) for b in steam if not b["is_pick"]] + [turn(b, False) for b in steam if b["is_pick"] and b["hero_id"] not in played]
+        if result["all_bans"]:  # the replay's, which belong to no side
+            bans = [{"hero_id": b["hero_id"], "pick": False, "radiant": None} for b in result["bans"]]
+        result["draft"] = bans + [turn(b, True) for b in steam if b["is_pick"] and b["hero_id"] in played]
     return result
 
 

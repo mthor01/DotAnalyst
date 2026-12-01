@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from dotanalyst import queries
 from dotanalyst.db import (
-    Account, Base, Death, Derived, Lane, League, Match, MatchPlayer, Metric, PlayerGame, PlayerGameList, PlayerMinute,
+    Account, Ban, Base, Death, Derived, Lane, League, Match, MatchPlayer, Metric, PlayerGame, PlayerGameList, PlayerMinute,
     PlayerName, Tormentor, Ward, WisdomRune,
 )  # fmt: skip
 from dotanalyst.steam import ANONYMOUS, store_league_match, store_match
@@ -52,6 +52,28 @@ def session():
             store_match(s, m)
         s.commit()
         yield s
+
+
+def test_a_ranked_draft_bans_a_double_pick_and_takes_the_replays_bans(session):
+    """Steam lists a hero two players picked at once as one side's pick, though the game banned it, and only some of
+    the 16 bans of a ranked game; the replay has them all."""
+    m = make_match(4, (9, 10), True, {0: ME})
+    m["picks_bans"] = [
+        {"is_pick": True, "hero_id": 1, "team": 0, "order": 0},
+        {"is_pick": True, "hero_id": 30, "team": 1, "order": 1},  # nobody plays it
+        *({"is_pick": True, "hero_id": h, "team": 0 if h <= 5 else 1, "order": h} for h in range(2, 11)),
+        {"is_pick": False, "hero_id": 50, "team": 0, "order": 11},
+    ]
+    store_match(session, m)
+    found = queries.match(session, 4)
+    assert [d["hero_id"] for d in found["draft"] if not d["pick"]] == [50, 30]
+    assert [d["hero_id"] for d in found["draft"] if d["pick"]] == list(range(1, 11))
+    assert found["all_bans"] is False
+    session.add_all([Ban(match_id=4, hero_id=hero, time=-241) for hero in (50, 77, 54)] + [Ban(match_id=4, hero_id=30, time=-219)])
+    found = queries.match(session, 4)
+    assert [d["hero_id"] for d in found["draft"] if not d["pick"]] == [50, 77, 54, 30]  # the replay's, in its order
+    assert [d["hero_id"] for d in found["draft"] if d["pick"]] == list(range(1, 11))
+    assert found["all_bans"] is True
 
 
 def test_match_players_carry_their_steam_name_and_whether_they_are_tracked(session):

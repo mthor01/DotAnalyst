@@ -293,6 +293,18 @@ class Building(Derived):
     time: Mapped[int]
 
 
+class Ban(Derived):
+    """A hero a ranked game banned, from the replay: the 16 of the draft's start, then any two players picked at once.
+    Steam's answer lists only some of them."""
+
+    __tablename__ = "bans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    match_id: Mapped[int] = mapped_column(index=True)
+    hero_id: Mapped[int]
+    time: Mapped[int]
+
+
 class Lane(Derived):
     __tablename__ = "lanes"
 
@@ -340,7 +352,8 @@ class Metric(Derived):
 
 
 TABLES = (
-    PlayerMinute, Purchase, AbilityUpgrade, Death, Teamfight, TeamfightPlayer, Ward, Building, Lane, Tormentor, WisdomRune, Metric,
+    PlayerMinute, Purchase, AbilityUpgrade, Death, Teamfight, TeamfightPlayer, Ward, Building, Ban, Lane, Tormentor, WisdomRune,
+    Metric,
 )  # fmt: skip
 
 

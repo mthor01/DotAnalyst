@@ -104,8 +104,10 @@ export type MatchDetail = {
   lobby_type: number
   replay_state: string
   players: MatchPlayer[]
-  /** Picks and bans in draft order, from Steam's answer; empty in modes without a draft */
-  draft: { hero_id: number; pick: boolean; radiant: boolean }[]
+  /** Picks and bans in draft order, from Steam's answer; empty in modes without a draft. Outside Captains Mode the bans
+   *  come first, the replay's when it has them (all_bans; they belong to no side, radiant null) */
+  draft: { hero_id: number; pick: boolean; radiant: boolean | null }[]
+  all_bans: boolean
   player_minute: { player_slot: number; minute: number; gold: number; xp: number; net_worth: number; last_hits: number; denies: number; hero_damage: number; healing: number; camps_stacked: number; camps_pulled: number; lotuses: number }[]
   purchases: { player_slot: number; time: number; item: string; built_at: number | null }[]
   /** Skill points in the order they were spent; a talent's `ability` starts with special_bonus_. */
