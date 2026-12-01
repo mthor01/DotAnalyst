@@ -28,7 +28,7 @@
   </p>
   <p class="muted">{dates(league)}{league.location ? `, ${league.location}` : ''}</p>
   <footer>
-    <button class="action" aria-pressed={league.subscribed} onclick={toggle}>{league.subscribed ? 'Subscribed ✓' : 'Subscribe'}</button>
+    <button class="action" data-tour="subscribe" aria-pressed={league.subscribed} onclick={toggle}>{league.subscribed ? 'Subscribed ✓' : 'Subscribe'}</button>
     {#if failed}<span class="error" role="alert">{failed}</span>{/if}
   </footer>
 </article>
