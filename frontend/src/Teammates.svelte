@@ -72,13 +72,14 @@
   {#if teammates.length === 0}
     <p class="muted" data-block="profile.teammates.mates">No matches on the same team as another tracked account for these filters.</p>
   {/if}
-  <!-- one card per mate, most games first, across the page's whole width; a click opens the mate's profile -->
+  <!-- one card per mate, most games first, across the page's whole width, each with a way to the mate's profile and
+       to the Player comparison of the two -->
   <ul class="mates" data-block="profile.teammates.mates">
     {#each teammates as t, i (t.account_id)}
       {@const lead = 2 * t.wins - t.games}
       {@const rate = percent(t.wins, t.games)}
       <li>
-        <a class="card mate" class:rough={t.games < SURE} href="#account/{t.account_id}" title={t.games < SURE ? `Only ${t.games} ${t.games === 1 ? 'game' : 'games'} together: a rough win rate` : null}>
+        <div class="card mate" class:rough={t.games < SURE} title={t.games < SURE ? `Only ${t.games} ${t.games === 1 ? 'game' : 'games'} together: a rough win rate` : null}>
           <span class="pic">{#if t.avatar}<img src={t.avatar} alt="" width="56" height="56" />{/if}</span>
           <span class="who">
             <b>{t.label ?? t.account_id}</b>
@@ -98,7 +99,11 @@
             <span><b class="good">{t.wins} W</b> <b class="bad">{t.games - t.wins} L</b></span>
             <span class:good={lead > 0} class:bad={lead < 0} title="games won minus games lost">{signed(lead)}</span>
           </span>
-        </a>
+          <span class="go">
+            <a class="action" href="#account/{t.account_id}">View profile</a>
+            <a class="action" href="#compare/{account?.account_id}/{t.account_id}" title="Compare {account?.label ?? 'this account'} with {t.label ?? t.account_id} on the Player comparison">Compare</a>
+          </span>
+        </div>
       </li>
     {/each}
     <li class="card adder">
@@ -173,12 +178,16 @@
     height: 100%;
     box-sizing: border-box;
     padding: 16px 18px;
-    color: inherit;
-    text-decoration: none;
-    transition: background-color 0.15s;
   }
-  .mate:hover {
-    background: var(--raised);
+  .go {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 8px;
+  }
+  .go .action {
+    flex: 1;
+    text-align: center;
+    text-decoration: none;
   }
   .pic {
     width: 56px;

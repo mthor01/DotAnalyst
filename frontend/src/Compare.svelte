@@ -48,10 +48,11 @@
   import WardHeat, { HOW } from './lib/WardHeat.svelte'
   import { prefs } from './lib/settings.svelte'
 
-  let { query, accounts }: { query: string; accounts: Account[] } = $props()
-  // the two accounts compared: at first the main profile (Settings), else the first tracked one, and the next tracked one
+  /** pair: the two account ids from the address (#compare/1/2), as a teammate's Compare button links them */
+  let { query, accounts, pair }: { query: string; accounts: Account[]; pair?: string[] } = $props()
+  // the two accounts compared: the pair asked for, else the main profile (Settings), else the first tracked one, and the next tracked one
   const first = untrack(() => accounts.find((a) => String(a.account_id) === prefs.s?.main_account) ?? accounts[0])
-  let chosen = $state([first?.account_id, (accounts.find((a) => a !== first) ?? first)?.account_id])
+  let chosen = $state(untrack(() => pair?.map(Number)) ?? [first?.account_id, (accounts.find((a) => a !== first) ?? first)?.account_id])
   let together = $state<TeammateRow | undefined>()
   let sides = $state.raw<Side[]>([])
   let error = $state('')

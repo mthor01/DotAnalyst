@@ -27,6 +27,7 @@
   const matchId = $derived(matchRoute?.[1])
   const teamRoute = $derived(/^team\/(\d+)(?:\/(\w+))?$/.exec(hash)) // #team/123[/tab] is one league team, under Tournaments
   const teamId = $derived(teamRoute?.[1])
+  const comparePair = $derived(/^compare\/(\d+)\/(\d+)$/.exec(hash)?.slice(1)) // #compare/1/2 compares those two accounts
   const leagueRoute = $derived(/^league\/(\d+)(?:\/(\w+))?$/.exec(hash)) // #league/123[/tab] is one tournament, under Tournaments
   const leagueId = $derived(leagueRoute?.[1])
   const tournamentsTab = $derived(/^tournaments\/(\w+)$/.exec(hash)?.[1] ?? '') // #tournaments/teams is its Teams tab
@@ -366,7 +367,7 @@
       onaccount={(id) => (filters.account_id = id)}
       account={accounts.find((a) => String(a.account_id) === filters.account_id)} />
   {:else}
-    <Compare {query} {accounts} />
+    <Compare {query} {accounts} pair={comparePair} />
   {/if}
   {/key}
   </div>
