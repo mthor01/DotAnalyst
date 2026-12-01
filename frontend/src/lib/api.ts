@@ -109,6 +109,8 @@ export type MatchDetail = {
   draft: { hero_id: number; pick: boolean; radiant: boolean | null }[]
   all_bans: boolean
   player_minute: { player_slot: number; minute: number; gold: number; xp: number; net_worth: number; last_hits: number; denies: number; hero_damage: number; healing: number; camps_stacked: number; camps_pulled: number; lotuses: number }[]
+  /** each player's end-of-game numbers that no other table holds whole; none for a match derived before December 2026 */
+  player_totals: { player_slot: number; stuns: number; tower_damage: number; runes: number; healing: number; damage_taken: number }[]
   purchases: { player_slot: number; time: number; item: string; built_at: number | null }[]
   /** Skill points in the order they were spent; a talent's `ability` starts with special_bonus_. */
   ability_upgrades: { player_slot: number; time: number; ability: string; level: number; hero_level: number | null }[]

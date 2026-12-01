@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from . import queries
 from .db import (
-    DATA, TABLES, AbilityUpgrade, Ban, Building, Death, Talent, Derived, Lane, Match, MatchPlayer, Metric, PlayerMinute, Purchase,
+    DATA, TABLES, AbilityUpgrade, Ban, Building, Death, Talent, Derived, Lane, Match, MatchPlayer, Metric, PlayerMinute, PlayerTotal, Purchase,
     Recipe, Teamfight, TeamfightPlayer, Tormentor, Ward, WisdomRune,
 )  # fmt: skip
 from .metrics import METRICS
@@ -227,6 +227,23 @@ def minutes(log: Log) -> list[dict]:
                     }  # fmt: skip
                 )
     return rows
+
+
+def totals(log: Log) -> list[dict]:
+    """Each player's end-of-game numbers (see PlayerTotal): the last interval's own counts, and the healing and
+    damage taken of `minutes` over the whole log."""
+    heals, hits = list(log.hero_heals()), list(log.hero_hits())
+    last = {slot: e for (_, slot), e in sorted(log.at.items())}  # the latest interval of each slot
+    return [
+        {
+            "player_slot": player_slot, "stuns": round(last[slot].get("stuns", 0), 1),
+            "tower_damage": last[slot].get("tower_damage", 0), "runes": last[slot].get("rune_pickups", 0),
+            "healing": sum(n for _, who, n in heals if who == slot),
+            "damage_taken": sum(n for _, _, victim, n in hits if victim == slot),
+        }  # fmt: skip
+        for slot, player_slot in sorted(log.player_slot.items())
+        if slot in last
+    ]
 
 
 def purchases(log: Log, recipes: dict[str, list[str]]) -> list[dict]:
@@ -503,6 +520,7 @@ def derive(events: list[dict], recipes: dict[str, list[str]] | None = None) -> d
     fight_rows, fight_player_rows = teamfights(log, death_rows)
     return {
         PlayerMinute: minutes(log),
+        PlayerTotal: totals(log),
         Purchase: purchases(log, recipes or {}),
         AbilityUpgrade: ability_upgrades(log),
         Talent: talent_trees(log),

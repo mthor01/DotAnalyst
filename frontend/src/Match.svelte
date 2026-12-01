@@ -29,6 +29,7 @@
     open = []
     hidden = []
     off = []
+    openPlayers = []
     watching = null
     asked = ''
     get<MatchDetail>(`matches/${id}`).then(
@@ -420,6 +421,48 @@
   const fallen = (fight: MatchDetail['teamfights'][number]) =>
     match!.deaths.filter((d) => d.x !== null && d.time >= fight.start && d.time <= fight.end)
 
+  // ---- the scoreboard's unfolded players: what the table has no room for
+  let openPlayers = $state<number[]>([])
+  const unfold = (slot: number) => (openPlayers = flip(openPlayers, slot))
+  type Stat = [string, string, string?] // label, value, what it means (on hover)
+  /** A number from player_totals, which a match derived before December 2026 has only after recomputing */
+  const fromTotals = (label: string, value: string | undefined, why?: string): Stat =>
+    value === undefined ? [label, '–', 'Not worked out for this match yet: recompute the stats on the Settings page'] : [label, value, why]
+  function playerStats(p: MatchPlayer): [string, Stat[]][] {
+    const slot = p.player_slot
+    const total = match!.player_totals?.find((t) => t.player_slot === slot) // missing from a server not restarted since
+    const teamKills = sum(teams[isRadiant(slot) ? 0 : 1].map((o) => o.kills))
+    const died = match!.deaths.filter((d) => d.player_slot === slot)
+    const inFights = fights.filter((f) => match!.teamfight_players.some((t) => t.n === f.n && t.player_slot === slot && t.took_part)).length
+    const placed = (type: Ward['type']) => match!.wards.filter((w) => w.player_slot === slot && w.type === type).length
+    const dewarded = match!.wards.filter((w) => w.killed && w.killed_by === slot && isRadiant(w.player_slot) !== isRadiant(slot)).length
+    const early = minuteRow.get(`${slot}:${laneMinute}`)
+    const lane = laneOf.get(slot)
+    return [
+      ['Fighting', [
+        ['Kill participation', teamKills ? `${Math.round((100 * (p.kills + p.assists)) / teamKills)}%` : '–', "Kills and assists, of the team's kills"],
+        ['Teamfights', `${inFights} of ${fights.length}`, 'Teamfights from 10:00 on that the hero took part in'],
+        ['Deaths in teamfights', `${died.filter((d) => d.in_teamfight).length} of ${died.length}`],
+        fromTotals('Stun duration', total && `${total.stuns.toFixed(1)} s`, 'Seconds of stun the hero dealt, as the replay counts it'),
+        fromTotals('Healing of allies', total && number(total.healing), 'What the hero healed the other heroes of its team; healing itself does not count'),
+        fromTotals('Damage taken from heroes', total && number(total.damage_taken)),
+      ]],
+      ['Farming', [
+        ['Lane', lane ? LANES[lane as keyof typeof LANES] : '–'],
+        [`Last hits at ${laneMinute}:00`, number(early?.last_hits)],
+        [`Denies at ${laneMinute}:00`, number(early?.denies)],
+        ['Camps stacked', number(minuteRow.get(`${slot}:${lastMinute}`)?.camps_stacked)],
+        fromTotals('Tower damage', total && number(total.tower_damage)),
+      ]],
+      ['Vision and map', [
+        ['Observers placed', String(placed('obs'))],
+        ['Sentries placed', String(placed('sen'))],
+        ['Enemy wards destroyed', String(dewarded)],
+        fromTotals('Runes picked up', total && String(total.runes)),
+      ]],
+    ] // prettier-ignore
+  }
+
   // ---- playback (lib/Playback.svelte): the 20 seconds before a death, or a whole fight
   const REPLAY = 20 // seconds shown before a death
   let watching = $state.raw<Death | null>(null)
@@ -541,15 +584,20 @@
           <tr>
             <th>Hero</th><th class="num">Level</th><th class="num">K / D / A</th><th class="num">LH / DN</th>
             <th class="num">GPM</th><th class="num">XPM</th><th class="num">Net worth</th><th class="num">Hero damage</th><th>Items</th>
+            {#if hasReplay}<th aria-label="More stats"></th>{/if}
           </tr>
         </thead>
         <tbody>
           {#each teams as team, i}
             <tr class="team {i ? 'dire' : 'radiant'}">
-              <th colspan="9">{TEAMS[i]}{#if match.radiant_win === (i === 0)}<span class="tag">Winner</span>{/if}</th>
+              <th colspan={hasReplay ? 10 : 9}>{TEAMS[i]}{#if match.radiant_win === (i === 0)}<span class="tag">Winner</span>{/if}</th>
             </tr>
             {#each team as p (p.player_slot)}
-              <tr class={teamOf(p.player_slot)}>
+              {@const more = openPlayers.includes(p.player_slot)}
+              <!-- with a replay a click on the row unfolds the player's stats; the button at its end is the keyboard's
+                   way in, and a link or button of the row does its own thing -->
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+              <tr class={teamOf(p.player_slot)} class:foldable={hasReplay} class:unfolded={more} onclick={(e) => hasReplay && !(e.target as Element).closest('a, button:not(.more)') && unfold(p.player_slot)}>
                 <td><div class="player">
                   <Hero id={p.hero_id} />
                   {#if p.account_id && (p.tracked || added.has(p.account_id))}
@@ -576,7 +624,28 @@
                     {/if}
                   {/each}
                 </td>
+                {#if hasReplay}
+                  <td><button class="more" aria-expanded={more} aria-label="More stats of {heroName(p.hero_id)}" title="More stats"></button></td>
+                {/if}
               </tr>
+              {#if more}
+                <tr class="detail">
+                  <td colspan="10">
+                    <div class="more-stats">
+                      {#each playerStats(p) as [title, stats] (title)}
+                        <section>
+                          <h3>{title}</h3>
+                          <dl>
+                            {#each stats as [label, value, why]}
+                              <div title={why}><dt>{label}</dt><dd>{value}</dd></div>
+                            {/each}
+                          </dl>
+                        </section>
+                      {/each}
+                    </div>
+                  </td>
+                </tr>
+              {/if}
             {/each}
           {/each}
         </tbody>
@@ -1566,8 +1635,60 @@
   .party .absent {
     opacity: 0.25;
   }
-  .fight {
+  .fight,
+  .foldable {
     cursor: pointer;
+  }
+  .foldable.unfolded td {
+    border-bottom-color: transparent;
+    background: var(--raised);
+  }
+  /* the scoreboard's fold mark, drawn like the fights' */
+  .more {
+    padding: 4px;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .more::after {
+    content: '';
+    display: block;
+    border: 4px solid transparent;
+    border-left-color: var(--muted);
+    border-right-width: 0;
+    transition: transform 0.15s;
+  }
+  .more[aria-expanded='true']::after {
+    transform: rotate(90deg);
+  }
+  .more-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px 36px;
+  }
+  .more-stats h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    color: var(--text-2);
+  }
+  .more-stats dl {
+    margin: 0;
+  }
+  .more-stats dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .more-stats dt {
+    color: var(--text-2);
+  }
+  .more-stats dd {
+    margin: 0;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
   }
   .when button {
     font: inherit;
@@ -1729,6 +1850,7 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .more::after,
     .when button::after {
       transition: none;
     }

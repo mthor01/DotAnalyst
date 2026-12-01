@@ -531,7 +531,17 @@ A close-up (a fight, a death) shows the square that holds its places with 8 cell
 
 ### Map tab (match page)
 
-The wards map and the deaths map each have buttons that pick both sides or one; the wards map also both kinds or one. The deaths map has a row of the ten heroes' icons, and All: a hero picked shows only that hero's deaths.
+The wards map and the deaths map each have buttons that pick both sides or one; the wards map also both kinds or one. The deaths map has a row of the ten heroes' icons, and All: a hero picked shows only that hero's deaths. Above both, one timeline: a button per ten minutes of the game, switched on and off one by one, and All on / All off (no dropdown since December 2026). A ward counts in the ten minutes it was placed, a death in those it happened; before 0:00 counts as 0–10. The buildings are drawn as they stood at the end of the last ten minutes switched on (the whole game when all are on or none). The two pictures stand on one line however many controls each has above it.
+
+### Player details (match page, General)
+
+With a replay, a click on a scoreboard row (or its arrow at the end) unfolds the player's numbers the table has no room for, in three lists:
+
+- Fighting: kill participation (kills and assists of the team's kills, as on the profile), teamfights taken part in of those listed on the Teamfights tab (from 10:00, see Teamfights), deaths in a teamfight of all deaths, stun duration, healing of allies, damage taken from heroes.
+- Farming: lane (see Lanes), last hits and denies at 10:00 (or the last minute of a shorter game), camps stacked at the last full minute, tower damage.
+- Vision and map: observers and sentries placed, enemy wards destroyed (wards of the other side with the player as `killed_by`), runes picked up.
+
+Stun duration, tower damage and runes are the replay's own counts from each hero's last interval (`stuns`, `tower_damage`, `rune_pickups`). Healing and damage taken are those of `player_minute` (see Healing, Damage taken) over the whole log, not only to the last full minute. All five are stored in `player_totals` (`derive.totals`) since December 2026; an older match shows a dash for them until its stats are recomputed. Known limit: the replay's stun count is the game's own, so what counts as a stun (a root, a hex, a slow) is the game's choice, not ours.
 
 ### Item timeline (Builds)
 

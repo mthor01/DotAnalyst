@@ -205,6 +205,21 @@ class PlayerMinute(Derived):
     twin_gates: Mapped[int]  # trips through a twin gate, see derive.twin_gates
 
 
+class PlayerTotal(Derived):
+    """A player's numbers at the end of the game that no other table holds whole: the replay's own counts from its
+    last interval, and healing and damage taken over the whole game (player_minute stops at the last full minute)."""
+
+    __tablename__ = "player_totals"
+
+    match_id: Mapped[int] = mapped_column(primary_key=True)
+    player_slot: Mapped[int] = mapped_column(primary_key=True)
+    stuns: Mapped[float]  # seconds of stun the player dealt, as the replay counts it, to a tenth
+    tower_damage: Mapped[int]  # as the replay counts it
+    runes: Mapped[int]  # picked up or bottled, as the replay counts it
+    healing: Mapped[int]  # as player_minute.healing
+    damage_taken: Mapped[int]  # as player_minute.damage_taken
+
+
 class Purchase(Derived):
     __tablename__ = "purchases"
 
@@ -365,7 +380,7 @@ class Metric(Derived):
 
 
 TABLES = (
-    PlayerMinute, Purchase, AbilityUpgrade, Talent, Death, Teamfight, TeamfightPlayer, Ward, Building, Ban, Lane, Tormentor, WisdomRune,
+    PlayerMinute, PlayerTotal, Purchase, AbilityUpgrade, Talent, Death, Teamfight, TeamfightPlayer, Ward, Building, Ban, Lane, Tormentor, WisdomRune,
     Metric,
 )  # fmt: skip
 

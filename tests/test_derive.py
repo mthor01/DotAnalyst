@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from dotanalyst import queries
 from dotanalyst.db import (
-    AbilityUpgrade, Ban, Base, Building, Death, Derived, Lane, Match, MatchPlayer, PlayerMinute, Purchase, Talent, Teamfight, TeamfightPlayer,
+    AbilityUpgrade, Ban, Base, Building, Death, Derived, Lane, Match, MatchPlayer, PlayerMinute, PlayerTotal, Purchase, Talent, Teamfight, TeamfightPlayer,
     Tormentor, Ward,
     Metric, WisdomRune,
 )  # fmt: skip
@@ -64,6 +64,21 @@ def test_stacks_pulls_and_lotuses(rows):
     assert (at[2, 3]["lotuses"], at[1, 15]["lotuses"]) == (1, 0)
     assert sum(at[slot, 15]["lotuses"] for slot in (0, 1, 2, 3, 4, 128, 129, 130, 131, 132)) == 6
 
+
+
+def test_end_of_game_totals(rows):
+    """The replay's own counts from each hero's last interval (15:11), and healing and damage taken over the whole log."""
+    total = {r["player_slot"]: r for r in rows[PlayerTotal]}
+    assert len(total) == 10
+    # seconds of stun dealt, tower damage and runes picked up, as the last interval lists them
+    assert [(total[s]["stuns"], total[s]["tower_damage"], total[s]["runes"]) for s in (DAWNBREAKER, PHOENIX, MUERTA)] == [
+        (2.9, 0, 0), (2.2, 0, 1), (8.7, 559, 2),
+    ]  # fmt: skip
+    # no hero healed another after 15:00, so the totals are the 15:00 ones (see test_per_minute_numbers)
+    assert [total[s]["healing"] for s in (DAWNBREAKER, 4, PHOENIX, MUERTA)] == [421, 288, 28, 0]
+    # what one side took is what the other dealt by the replay's own count at the end: Dire 37,721, Radiant 23,632
+    assert sum(total[s]["damage_taken"] for s in (0, 1, 2, 3, 4)) == 37721
+    assert sum(total[s]["damage_taken"] for s in (128, 129, 130, 131, 132)) == 23632
 
 
 def test_twin_gates(rows):
