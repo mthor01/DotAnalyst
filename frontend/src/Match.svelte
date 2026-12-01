@@ -364,7 +364,6 @@
   const isTalent = (ability: string) => ability.startsWith('special_bonus_') && ability !== ATTRIBUTES
   const skillPoints = (slot: number) => match!.ability_upgrades.filter((u) => u.player_slot === slot)
   const TIERS = [25, 20, 15, 10] // the talent tree from the top, as the game draws it
-  const ATTRIBUTE_GAIN = 2 // all attributes per point in the attribute bonus
   /** A hero's talent tree: per tier its left and right talent, the one taken marked with when */
   function talentTree(slot: number) {
     const own = match!.talents.filter((t) => t.player_slot === slot)
@@ -779,7 +778,6 @@
           {#each players as p (p.player_slot)}
             {@const points = skillPoints(p.player_slot)}
             {@const tree = talentTree(p.player_slot)}
-            {@const attributes = points.filter((u) => u.ability === ATTRIBUTES).length}
             <tr class={teamOf(p.player_slot)}>
               <td><Hero id={p.hero_id} /></td>
               <td>
@@ -802,7 +800,6 @@
                         {#if k === 0}<span class="tier" class:taken={tier.left.taken || tier.right.taken}>{tier.level}</span>{/if}
                       {/each}
                     {/each}
-                    {#if attributes}<span class="attributes">+{attributes * ATTRIBUTE_GAIN} to All Attributes</span>{/if}
                   </div>
                 {:else}
                   {#each points.filter((u) => isTalent(u.ability)) as u}
@@ -1434,12 +1431,6 @@
   .tier.taken {
     border-color: var(--series-4);
     color: var(--series-4);
-  }
-  .attributes {
-    grid-column: 1 / -1;
-    justify-self: center;
-    margin-top: 2px;
-    color: var(--text-2);
   }
 
   .maps {

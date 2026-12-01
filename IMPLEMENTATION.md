@@ -156,8 +156,7 @@ Known limit: an ability from Aghanim's or Shard that comes while the hero still 
 Read from: the abilities a hero lists at the second it appears (see Skill points), stored in `talents` since December 2026.
 
 - The list holds the hero's eight talents in slot order, two a tier from level 10 to 25. Of each two, the first is the one the game's tree shows on the right and the second the one on the left: checked against Ursa's tree in the game (December 2026). A hero that lists other than eight talents gets no tree.
-- A talent is taken when a skill point was spent on it (see Skill points). The tree is drawn as the game draws it: level 25 on top, the left talents right-aligned against the tier numbers down the middle, the taken ones bright and the rest grey, a tier's number ringed when one of its two was taken. Hovering a talent gives the level and time it was taken.
-- Under the tree, the attribute bonus: 2 to all attributes per point spent on `special_bonus_attributes`.
+- A talent is taken when a skill point was spent on it (see Skill points). The tree is drawn as the game draws it: level 25 on top, the left talents right-aligned against the tier numbers down the middle, the taken ones bright and the rest grey, a tier's number ringed when one of its two was taken. Hovering a talent gives the level and time it was taken. The attribute bonus is not part of the tree: its points are in the skill points beside it.
 
 A match derived before December 2026 has no `talents` rows until Settings' recompute runs; until then it shows the taken talents as a list.
 
