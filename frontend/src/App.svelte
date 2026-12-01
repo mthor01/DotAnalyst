@@ -166,8 +166,8 @@
     await loadAccounts()
     filters.account_id = accountId
     location.hash = 'profile'
+    reload() // its first matches came in while the setup waited
     tour.step = 0
-    check() // now rather than at the poller's next round; the page is built anew once they are in
   }
 
   /** Asks the server again for what the page shows, without looking for new games */
