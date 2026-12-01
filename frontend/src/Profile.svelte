@@ -140,21 +140,28 @@
   }
   // ---- warding: per match over the matches with a parsed replay; placed and dewarded come from the wards themselves
   const placed = (kind: string) => wards.filter((w) => w.type === kind)
-  /** percent of the player's wards of a kind the enemy destroyed, null with none placed */
-  const dewarded = (kind: string) => {
-    const all = placed(kind)
-    return all.length ? (100 * all.filter((w) => w.killed).length) / all.length : null
+  /** `of` the player's wards of a kind in each match, averaged over the matches where it has a value, so a match with
+   *  many wards weighs as much as one with few, as the other per-match numbers do */
+  const perMatch = (kind: string, of: (mine: WardSpot[]) => number | null) => {
+    const byMatch = new Map<number, WardSpot[]>()
+    for (const w of placed(kind)) byMatch.set(w.match_id, [...(byMatch.get(w.match_id) ?? []), w])
+    return mean([...byMatch.values()].map(of))
   }
+  /** mean seconds from placing to running out or being destroyed; a ward still standing at the end is left out */
+  const uptime = (kind: string) => perMatch(kind, (mine) => mean(mine.map((w) => (w.removed == null ? null : w.removed - w.time))))
+  /** percent of the match's wards of a kind the enemy destroyed */
+  const dewarded = (kind: string) => perMatch(kind, (mine) => (100 * mine.filter((w) => w.killed).length) / mine.length)
   // the map and its controls are two WardHeats bound together, so the controls can stand in a column beside the map
   let heat = $state({ periods: [true, true, true, true, true], share: 0, chosen: [] as string[], moved: null })
   const wardLists = $derived([
     ['Observers', [
       ['Placed', parsed ? placed('obs').length / parsed : null, 'tenths'],
-      ['Uptime', mean(recent.map((r) => r.obs_lifetime)), 'clock'],
+      ['Uptime', uptime('obs'), 'clock'],
       ['Dewarded by the enemy', dewarded('obs'), 'percent'],
     ]],
     ['Sentries', [
       ['Placed', parsed ? placed('sen').length / parsed : null, 'tenths'],
+      ['Uptime', uptime('sen'), 'clock'],
       ['Dewarded by the enemy', dewarded('sen'), 'percent'],
     ]],
     ['Enemy wards destroyed', [
@@ -166,7 +173,7 @@
   // ---- averages at the bottom of the Overview, in sections, each with its spread and its trend
   const FEW = 10 // a stat over fewer matches than this is dimmed as rough, and gets no trend
   /** `better` 1 when more is better, -1 when less is, neither gets no colour; `replay` stats are null without a parsed replay */
-  type Stat = { label: string; of: (r: MatchRow) => number | null; show: (v: number) => string; better?: 1 | -1; signed?: true; replay?: true }
+  type Stat = { label: string; of: (r: MatchRow) => number | null; show: (v: number) => string; better?: 1 | -1; signed?: true; replay?: true; why?: string }
   const one = (v: number) => v.toFixed(1)
   const whole = (v: number) => Math.round(v).toLocaleString('en-GB')
   const pct = (v: number) => `${Math.round(100 * v)}%`
@@ -188,7 +195,7 @@
     ]],
     ['Fights', [
       stat('Kill participation', 'kill_participation', pct, { better: 1, replay: true }),
-      stat('Teamfights taken part in', 'fight_participation', pct, { better: 1, replay: true }),
+      stat('Teamfights taken part in', 'fight_participation', pct, { better: 1, replay: true, why: 'The share of a match’s teamfights you took part in, averaged over the matches. A teamfight is three or more deaths, each less than 15 seconds after the one before; taking part is dealing damage to an enemy hero, taking damage from one, or dying, from 15 seconds before its first death to 15 seconds after its last. Unlike the match page’s Teamfights tab, fights before 10:00 count too.' }),
       stat('Deaths outside teamfights', 'deaths_outside_fights', one, { better: -1, replay: true }),
     ]],
   ] // prettier-ignore
@@ -246,6 +253,14 @@
     return kinds.map(([label, games]) => [label, games.filter((r) => r.win).length, games.length] as const)
   })
   const EXPERIMENTAL = ['Camps pulled'] // stats whose rule is still to be reworked, see lib/Experimental.svelte
+  const UPTIME = 'How long your wards stood, from placing them to their running out or being destroyed: the mean of each match, averaged over the matches. A ward still standing when the game ended is left out, since its full time is not known.'
+  /** The "?" beside the few stats of the Laning and Warding lists whose number needs its rule, by `list title: label` */
+  const WHY: Record<string, string> = {
+    'Farm: Camps pulled': 'Camps you pulled into your lane creeps before 10:00, per match. The replay has no record of a pull: it is worked out from your lane creeps and neutral creeps killing each other, credited to the hero of your team who hit a neutral creep just before. Some pulls are missed or miscounted.',
+    'Observers: Uptime': UPTIME,
+    'Sentries: Uptime': UPTIME,
+  }
+  const VERSUS = `Your side of your lane is you and the allies who laned with you, the enemy side the heroes you laned against, at 10:00, averaged per match. A lead is your side's total minus theirs, so a lane partner's last hits and net worth count too. A net worth lead above +${EVEN} counts as a won lane, below −${EVEN} as a lost one. Damage is hero damage only.`
   // the time is said once, in the line above them, so no title repeats it
   const laning = $derived([
     ['Farm', [
@@ -346,13 +361,13 @@
 </script>
 
 <!-- a titled list of stats, each a label left and its number right (Laning, Warding) -->
-{#snippet list(title: string, stats: readonly (readonly [string, number | null, string])[])}
+{#snippet list(title: string, stats: readonly (readonly [string, number | null, string])[], about = '')}
   <div>
-    <h3>{title}</h3>
+    <h3>{title}{#if about}<About>{about}</About>{/if}</h3>
     <dl>
       {#each stats as [label, value, kind]}
         <div>
-          <dt>{label}{#if EXPERIMENTAL.includes(label)}<Experimental what={label} />{/if}</dt>
+          <dt>{label}{#if EXPERIMENTAL.includes(label)}<Experimental what={label} />{/if}{#if WHY[`${title}: ${label}`]}<About>{WHY[`${title}: ${label}`]}</About>{/if}</dt>
           <dd class:good={kind === 'signed' && value !== null && value > 0} class:bad={kind === 'signed' && value !== null && value < 0}>{shownStat(value, kind)}</dd>
         </div>
       {/each}
@@ -497,7 +512,7 @@
         <dl class="numbers">
           {#each stats as [stat, d] (stat.label)}
             <div class:rough={d.rough} title={d.title}>
-              <dt>{stat.label}</dt>
+              <dt>{stat.label}{#if stat.why}<About>{stat.why}</About>{/if}</dt>
               <dd class={d.tone}>
                 {d.value}
                 <span class="trend {d.trend?.tone}">{d.trend ? `${d.trend.up ? '▲' : '▼'} ${d.trend.text}` : ''}</span>
@@ -536,7 +551,7 @@
   </section>
   <!-- your lane against the enemy lane: the means beside the lead of every match -->
   <section class="card lists versus" data-block="profile.laning.versus">
-    {@render list('Your lane vs the enemy lane', versus)}
+    {@render list('Your lane vs the enemy lane', versus, VERSUS)}
     <div>
       <h3>Net worth lead per match<About>One column per match, the oldest on the left. The bar is the net worth lead of the player's lane: up when ahead, down when behind. A match without a parsed replay has no bar. The dot is the result.</About></h3>
       <div class="strip" class:dense={laneGames.length > 25} class:packed={laneGames.length > 100}>
@@ -603,7 +618,7 @@
     {/if}
   {/each}
   {:else}
-  <p class="muted">Your wards and your averages per match over the {parsed} filtered matches with a parsed replay.<About>The wards and numbers of the {parsed} of these {recent.length} matches that have a parsed replay. Radiant and Dire ward different places, so the map shows one side's games at a time; the box beside it switches sides and kinds. {HOW} Uptime is the mean time from placing an observer to its expiry or its destruction; one still standing when the game ended is left out. Dewarded counts the wards an enemy hero, creep or building destroyed before they ran out.</About></p>
+  <p class="muted">Your wards and your averages per match over the {parsed} filtered matches with a parsed replay.<About>The wards and numbers of the {parsed} of these {recent.length} matches that have a parsed replay. Radiant and Dire ward different places, so the map shows one side's games at a time; the box beside it switches sides and kinds. {HOW} Dewarded is the share of a match's wards that an enemy hero, creep or building destroyed before they ran out, averaged over the matches.</About></p>
   <!-- the numbers, the map, and the map's controls in a column of their own beside it -->
   <div class="vision">
     <section class="card">

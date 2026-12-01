@@ -571,15 +571,15 @@ Outside Captains Mode (since December 2026) the General tab shows a row of boxes
 The Warding tab is a card with three lists on the left and the ward heatmap beside them, and right of the card a box with the map's controls, drawn like the filter panel (`.filterbox` in app.css shares the panel's headings, button rows and dropdowns): Result, Side, Wards, Time, Quantity filter. The controls are a second `WardHeat` (`only="controls"`, bound to the map as on Player comparison). Under 1250 px wide the box goes under the card, its blocks side by side. Under 900 px the card is one column too: the lists, then the map. Only matches with a parsed replay count.
 
 - **Observers:** placed, uptime, dewarded by the enemy.
-- **Sentries:** placed, dewarded by the enemy.
+- **Sentries:** placed, uptime, dewarded by the enemy.
 - **Enemy wards destroyed:** observers, sentries.
 
 The rules:
 
 - **Enemy wards destroyed:** the mean of `obs_destroyed` and `sen_destroyed` (see Metrics) over the parsed matches that have it.
 - **Placed:** the account's wards of that kind on the profile's map (`/api/wards`), divided by the parsed filtered matches.
-- **Uptime:** the mean of the matches' `obs_lifetime`. A match with few observers weighs as much as one with many. An observer still standing at the end is left out.
-- **Dewarded by the enemy:** the share of those wards with `killed` set, meaning an enemy hero, a creep or a building destroyed them (see Wards). A ward that ran out or stood to the end is not dewarded.
+- **Uptime:** per match, the mean time the account's wards of that kind stood, from placing (`time` of `/api/wards`) to `removed`, whether they ran out or were destroyed; then the mean over the matches that have one. A match with few wards weighs as much as one with many. A ward still standing at the end (no `removed`) is left out. For observers this is the same rule as `obs_lifetime` (see Metrics), worked out in the page so that sentries get it too without a new metric.
+- **Dewarded by the enemy:** per match, the share of the account's wards of that kind with `killed` set, meaning an enemy hero, a creep or a building destroyed them (see Wards); then the mean over the matches in which it placed one, so it is averaged per match like the other numbers. A ward that ran out or stood to the end is not dewarded.
 
 The heatmap's own ward count is hidden here (`counts={false}`), since the lists show it. The heatmap's explanation (`HOW` in WardHeat.svelte) sits behind the intro's "?"; the controls box has none. On Player comparison it sits behind the "?" under the maps, and the box between the maps is the same `.filterbox`.
 
