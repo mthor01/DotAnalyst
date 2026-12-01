@@ -1,5 +1,5 @@
 """The replay parser, started with the server: the bundled one in build/parser (packaging/build_parser.ps1 builds it),
-unless a parser answers already, such as one run in Docker."""
+unless a parser answers already, such as one an earlier server left running."""
 import logging
 import subprocess
 import time

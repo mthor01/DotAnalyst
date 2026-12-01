@@ -48,7 +48,8 @@ The setup is written for Windows; every command runs in PowerShell, in the repo 
    ```powershell
    powershell -ExecutionPolicy Bypass -File packaging\build_parser.ps1
    ```
-   A parser that already answers on port 5600, such as one in Docker, is used instead.
+   A parser that already answers on port 5600 is used instead and left running, so after rebuilding the parser,
+   stop the old one (its `java.exe`) before starting the server again.
 3. Get a Steam Web API key at <https://steamcommunity.com/dev/apikey>. This line asks for it and saves it in a file `.env` in the repo folder, replacing one that is there:
    ```powershell
    Set-Content .env "STEAM_API_KEY=$(Read-Host 'Steam API key')"
