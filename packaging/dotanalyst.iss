@@ -37,8 +37,8 @@ WizardSmallImageFile=
 WizardImageFile=
 
 [Tasks]
-Name: desktopicon; Description: "Create a desktop shortcut"; Flags: unchecked
-Name: startup; Description: "Start DotAnalyst with Windows, in the tray, so it keeps fetching your matches"; Flags: unchecked
+Name: desktopicon; Description: "Create a desktop shortcut"
+Name: startup; Description: "Start DotAnalyst with Windows, in the tray, so it keeps fetching your matches"
 
 [InstallDelete]
 ; files a new version no longer has would stay next to the new ones and could be imported instead
