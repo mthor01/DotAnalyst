@@ -42,6 +42,9 @@ _claims = threading.Lock()
 EVENTS: deque[dict] = deque(maxlen=200)
 CHECKED: dict[str, float] = {}  # per step: when its last round ended, with work or without
 FINISHED: Counter[str] = Counter()  # per step: what its rounds finished since the server started (see run_step)
+LOGOS_PER_ROUND = 30  # new Steam logo lookups of stored league games' teams one leagues round may make (1 a second)
+LOGO_HOURS = 24  # with no new league game and none left, the logos are looked at again after this
+_logo_pass = {"at": 0.0, "more": False}  # when the last logo pass ran, and whether it left some
 # what takes room in the data folder, in the order the storage chart colours it; everything else is "Other"
 STORAGE = {"raw": "Parser output", "dotanalyst.db": "Database", "opendota": "OpenDota answers",
            "steam": "Steam answers", "tmp": "Replays being fetched", "leagues": "Tournament previews"}  # fmt: skip
@@ -142,7 +145,26 @@ def leagues_step(session: Session, client: httpx.Client, setup: Setup) -> int:
         # each game as soon as it is stored: a new tournament is read one request a game, up to 500 of them
         new = sync_leagues(session, client, setup.key, setup.newest_only, stored=lambda: young_matches(session))
     young_matches(session)  # and those stored before, or before the download window grew
+    league_logos(session, client, setup, new)
     return new
+
+
+def league_logos(session: Session, client: httpx.Client, setup: Setup, new_games: int, now: float | None = None) -> None:
+    """The logos of the teams of every stored league game, subscribed now or before, noted by team id so any
+    tournament page shows them without asking Steam: each team's newest logo, the newest teams first, up to
+    LOGOS_PER_ROUND new ones. After new games, while some are left, else once in LOGO_HOURS."""
+    now = now or time.time()
+    if not setup.key or not (new_games or _logo_pass["more"] or now - _logo_pass["at"] > LOGO_HOURS * 3600):
+        return
+    doing("leagues", "asking Steam for team logos")
+    rows = session.scalars(select(LeagueMatch).order_by(LeagueMatch.start_time.desc())).all()
+    teams: dict[int, dict] = {}
+    for m in rows:
+        for team_id, name, ugc in ((m.radiant_team_id, m.radiant_name, m.raw_json.get("radiant_logo")),
+                                   (m.dire_team_id, m.dire_name, m.raw_json.get("dire_logo"))):  # fmt: skip
+            if team_id and ugc and team_id not in teams:
+                teams[team_id] = {"team_id": team_id, "name": name, "logo_ugc": ugc}
+    _logo_pass.update(at=now, more=explore.note_logos(client, setup.key, list(teams.values()), setup.data, LOGOS_PER_ROUND))
 
 
 def young_matches(session: Session) -> None:

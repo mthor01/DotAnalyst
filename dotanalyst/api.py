@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from . import catalog, derive, explore, league_page, league_stats, load_env, opendota, parser, poll, queries, save_env, settings, update
 from .db import DATA, Ability, Account, Hero, Item, League, LeagueCatalog, open_engine
 from .replay import ReplayError
-from .steam import ANONYMOUS, STEAM_ID_BASE, SteamError, leagues, store_avatars, store_names, team_logo
+from .steam import ANONYMOUS, STEAM_ID_BASE, SteamError, leagues, store_avatars, store_names
 
 load_env()  # before the poller reads the keys, and so the salts script it starts inherits them
 engine = open_engine()
@@ -413,9 +413,8 @@ def team(
     found = queries.team(session, team_id, date_from, date_to, league_id)
     if found is None:
         raise HTTPException(404, f"no league games of team {team_id} are stored")
-    logo_id = found.pop("logo_id")  # too big for a JavaScript number, so the page only gets the address
-    with httpx.Client() as client:
-        found["logo"] = logo_id and team_logo(client, os.environ.get("STEAM_API_KEY", ""), logo_id)
+    found.pop("logo_id")  # too big for a JavaScript number; the poller notes each team's newest logo (poll.league_logos)
+    found["logo"] = explore.logos(DATA).get(str(team_id), {}).get("logo")
     return found
 
 

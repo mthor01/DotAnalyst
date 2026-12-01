@@ -244,6 +244,46 @@ def test_live_logos_capped(monkeypatch, tmp_path):
     assert len(asked) == explore.LOGOS_PER_ROUND
 
 
+def stored_game(match_id: int, start: int, radiant: tuple, dire: tuple):
+    from dotanalyst.db import LeagueMatch
+
+    (r_id, r_name, r_logo), (d_id, d_name, d_logo) = radiant, dire
+    return LeagueMatch(match_id=match_id, league_id=1001, start_time=start, radiant_team_id=r_id, radiant_name=r_name,
+                       dire_team_id=d_id, dire_name=d_name, radiant_win=True,
+                       raw_json={"radiant_logo": r_logo, "dire_logo": d_logo})  # fmt: skip
+
+
+def test_the_poller_notes_the_logos_of_stored_league_games(monkeypatch, tmp_path, session):
+    # a tournament no longer subscribed keeps its games: its teams' logos show in the next tournament they play
+    session.add_all([stored_game(9001, NOW - 9 * DAY, (3001, "Team A", 7001), (3002, "Team B", 0)),
+                     stored_game(9002, NOW - DAY, (3002, "Team B", 7002), (3001, "Team A", 7003))])  # fmt: skip
+    session.commit()
+    asked = []
+
+    def team_logo(client, key, ugc, data):  # like steam.team_logo: a kept answer is no request
+        known = json.loads((data / "logos.json").read_text()) if (data / "logos.json").exists() else {}
+        if str(ugc) not in known:
+            asked.append(ugc)
+            (data / "logos.json").write_text(json.dumps(known | {str(ugc): f"{ugc}.png"}))
+        return f"{ugc}.png"
+
+    monkeypatch.setattr(explore.steam, "team_logo", team_logo)
+    monkeypatch.setattr(poll, "LOGOS_PER_ROUND", 1)
+    monkeypatch.setattr(poll, "_logo_pass", {"at": 0.0, "more": False})
+    setup = poll.Setup("key", None, tmp_path)
+    poll.league_logos(session, httpx.Client(), setup, new_games=0, now=NOW)
+    assert asked == [7002]  # the newest game's logos first, one a round here
+    poll.league_logos(session, httpx.Client(), setup, new_games=0, now=NOW + 60)  # some were left: asked again
+    assert sorted(asked) == [7002, 7003]  # Team A's older logo 7001 is never asked about
+    assert explore.logos(tmp_path) == {"3001": {"name": "Team A", "logo": "7003.png"}, "3002": {"name": "Team B", "logo": "7002.png"}}
+    poll.league_logos(session, httpx.Client(), setup, new_games=0, now=NOW + 120)
+    assert len(asked) == 2  # nothing left and no new games: not before a day has passed
+    session.add(stored_game(9003, NOW, (3003, "Team C", 7004), (3001, "Team A", 7003)))
+    session.commit()
+    poll.league_logos(session, httpx.Client(), setup, new_games=1, now=NOW + 180)
+    assert sorted(asked) == [7002, 7003, 7004]
+
+
 def test_catalog_step_fills_explore(monkeypatch, tmp_path, session):
     calls: dict[str, list] = {"results": [], "lookups": [], "structures": []}
     monkeypatch.setattr(poll.catalog, "refresh", lambda s, c, now: 0)

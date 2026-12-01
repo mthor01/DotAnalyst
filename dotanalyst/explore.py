@@ -73,22 +73,28 @@ def remember_logos(data: Path, teams: list[dict]) -> None:
 
 
 def live_logos(client: httpx.Client, key: str, games: list[dict], data: Path) -> None:
-    """The logos of the live games' teams, up to LOGOS_PER_ROUND not asked before (steam.team_logo keeps every answer),
-    noted in team_logos.json."""
+    """The logos of the live games' teams, noted in team_logos.json (note_logos)."""
+    note_logos(client, key, [g[s] for g in games for s in ("radiant", "dire")], data)
+
+
+def note_logos(client: httpx.Client, key: str, teams: list[dict], data: Path, limit: int = LOGOS_PER_ROUND) -> bool:
+    """The Steam logos of these teams (team_id, name, logo_ugc), up to limit not asked before (steam.team_logo keeps
+    every answer), noted in team_logos.json. Returns whether some were left for later."""
     asked = set(_read(data / "logos.json") or {})
-    teams, new = [], 0
-    for g in games:
-        for s in ("radiant", "dire"):
-            team, ugc = g[s], g[s].get("logo_ugc")
-            if not team["team_id"] or not ugc:
+    found, new, left = [], 0, False
+    for team in teams:
+        ugc = team.get("logo_ugc")
+        if not team["team_id"] or not ugc:
+            continue
+        if str(ugc) not in asked:
+            if new >= limit:
+                left = True
                 continue
-            if str(ugc) not in asked:
-                if new >= LOGOS_PER_ROUND:
-                    continue
-                new += 1
-                asked.add(str(ugc))
-            teams.append({"team_id": team["team_id"], "name": team["name"], "logo": steam.team_logo(client, key, ugc, data)})
-    remember_logos(data, teams)
+            new += 1
+            asked.add(str(ugc))
+        found.append({"team_id": team["team_id"], "name": team["name"], "logo": steam.team_logo(client, key, ugc, data)})
+    remember_logos(data, found)
+    return left
 
 
 def fetch_results(client: httpx.Client, data: Path, now: float) -> int:

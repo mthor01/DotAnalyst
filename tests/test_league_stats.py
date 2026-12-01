@@ -133,27 +133,15 @@ def test_played_rosters_by_team():
     assert [p["account_id"] for p in found[3002]] == [1003]
 
 
-def test_stored_teams_get_their_steam_logo(session, tmp_path):
-    (tmp_path / "logos.json").write_text('{"77": "https://example.invalid/77.png"}')
+def test_teams_show_the_logo_noted_for_their_team_and_a_load_asks_steam_for_none(session, tmp_path):
+    # Team A's logo was noted in another tournament (or by the poller); its logo id here was never asked about
+    (tmp_path / "team_logos.json").write_text('{"3001": {"name": "Team A", "logo": "https://example.invalid/a.png"}}')
     session.add(League(league_id=1003, name="Friday Amateur League S9"))
-    session.add(game(9001, players=[player(1001)], radiant_logo=77, dire_logo=0))
+    session.add(game(9001, players=[player(1001)], radiant_logo=77, dire_logo=78))
     session.commit()
     asked = []
     page = league_page.page(session, client(asked), "key", 1003, tmp_path, NOW)
     logos = {t["team_id"]: t["logo"] for t in page["teams"]}
-    assert logos == {3001: "https://example.invalid/77.png", 3002: None}
-    assert not any("GetUGCFileDetails" in r.url.path for r in asked)  # from data/logos.json
+    assert logos == {3001: "https://example.invalid/a.png", 3002: None}  # Team B's comes with the poller
+    assert not any("GetUGCFileDetails" in r.url.path for r in asked)
     assert page["rosters"]["3001"][0]["account_id"] == 1001
-
-
-def test_a_page_load_asks_steam_for_few_new_logos(session, tmp_path, monkeypatch):
-    monkeypatch.setattr(league_page, "LOGOS_PER_LOAD", 2)
-    session.add(League(league_id=1003, name="Friday Amateur League S9"))
-    for i, (a, b) in enumerate([(3001, 3002), (3003, 3004)]):
-        session.add(game(9001 + i, radiant=a, dire=b, radiant_logo=70 + a, dire_logo=70 + b))
-    session.commit()
-    asked: list = []
-    league_page.page(session, client(asked), "key", 1003, tmp_path, NOW)
-    assert sum("GetUGCFileDetails" in r.url.path for r in asked) == 2  # the other two on a later load
-    league_page.page(session, client(asked), "key", 1003, tmp_path, NOW)
-    assert sum("GetUGCFileDetails" in r.url.path for r in asked) == 4
