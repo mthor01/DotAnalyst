@@ -231,6 +231,10 @@ begin
     UseReplays.Checked := Found <> '';
     ReplayPage.Values[0] := Found;
   end;
+  // never empty: the page refuses Next ("You must enter a full path") over an empty box, even unticked and disabled.
+  // Without Dota found it shows Steam's default folder, which the unticked box leaves unused
+  if ReplayPage.Values[0] = '' then
+    ReplayPage.Values[0] := ExpandConstant('{commonpf32}\Steam\') + DotaReplays;
   NotFound.Visible := Found = '';
   UseReplaysClick(nil);
 end;
