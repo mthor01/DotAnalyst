@@ -11,7 +11,7 @@
   import WardHeat, { HOW } from './lib/WardHeat.svelte'
   import WinRate from './lib/WinRate.svelte'
   import Count from './lib/Count.svelte'
-  import { shownTab } from './lib/settings.svelte'
+  import { prefs, shownTab } from './lib/settings.svelte'
 
   let {
     query,
@@ -37,6 +37,37 @@
 
   const TABS = { overview: 'Overview', matches: 'Matches', heroes: 'Heroes', laning: 'Laning', warding: 'Warding', teammates: 'Teammates' }
   // a tab hidden on the Design page gives way to the first one shown
+  // ---- the account picker: the main profile from the settings first, each account with its Steam picture (which a
+  // native select cannot show, so the list is the page's own)
+  const isMain = (a: Account) => String(a.account_id) === prefs.s?.main_account
+  const picks = $derived([...accounts].sort((a, b) => +isMain(b) - +isMain(a)))
+  let picking = $state(false)
+  /** The open list: the keyboard starts on the account shown, the arrows move through it, and Escape or a click
+   *  outside closes it. */
+  function pickList(list: HTMLElement) {
+    const items = () => [...list.querySelectorAll('button')]
+    ;(list.querySelector<HTMLElement>('[aria-current]') ?? items()[0])?.focus()
+    const away = (e: PointerEvent) => {
+      if (!list.parentElement!.contains(e.target as Node)) picking = false
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') (picking = false), list.parentElement!.querySelector<HTMLElement>('.name')?.focus()
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+      e.preventDefault()
+      const all = items()
+      const at = all.indexOf(document.activeElement as HTMLButtonElement)
+      all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus()
+    }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', key)
+    return {
+      destroy() {
+        document.removeEventListener('pointerdown', away)
+        document.removeEventListener('keydown', key)
+      },
+    }
+  }
+
   const shown = $derived(shownTab('profile', Object.keys(TABS) as (keyof typeof TABS)[], tab in TABS ? (tab as keyof typeof TABS) : 'overview'))
   // the server narrows to every filter, the role, the queue and the number of matches among them; newest first
   let recent = $state<MatchRow[]>([])
@@ -319,10 +350,22 @@
   <h2>
     {#if account?.avatar}<img class="avatar" src={account.avatar} alt="" width="40" height="40" />{/if}
     <span class="pick">
-      {account?.label ?? account?.account_id}<span class="arrow" aria-hidden="true">▾</span>
-      <select aria-label="Account" title="Show another account" value={String(account?.account_id)} onchange={(e) => onaccount(e.currentTarget.value)}>
-        {#each accounts as a (a.account_id)}<option value={String(a.account_id)}>{a.label ?? a.account_id}</option>{/each}
-      </select>
+      <button class="name" aria-haspopup="true" aria-expanded={picking} title="Show another account" onclick={() => (picking = !picking)}>
+        {account?.label ?? account?.account_id}<span class="arrow" aria-hidden="true">▾</span>
+      </button>
+      {#if picking}
+        <ul class="accounts" aria-label="Tracked accounts" use:pickList>
+          {#each picks as a (a.account_id)}
+            <li>
+              <button aria-current={a.account_id === account?.account_id ? 'true' : undefined} onclick={() => ((picking = false), onaccount(String(a.account_id)))}>
+                {#if a.avatar}<img src={a.avatar} alt="" width="24" height="24" loading="lazy" />{:else}<span class="blank"></span>{/if}
+                <span>{a.label ?? a.account_id}</span>
+                {#if isMain(a)}<span class="main">main</span>{/if}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </span>
   </h2>
 </header>
@@ -581,19 +624,79 @@
     border-radius: 4px;
     vertical-align: -6px;
   }
-  /* the native select lies invisible over the name and its arrow: it opens where they are, and takes the keyboard */
+  /* the name is the button that opens the list of accounts, under it */
   .pick {
     position: relative;
     display: inline-block;
+  }
+  .pick .name {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
   }
-  .pick select {
+  .accounts {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    opacity: 0;
-    cursor: pointer;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    min-width: 260px;
+    max-height: 60vh;
+    overflow-y: auto;
+    margin: 8px 0 0;
+    padding: 4px;
+    list-style: none;
+    background: var(--raised);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     font-size: 14px;
+    font-weight: 500;
+    font-stretch: 100%;
+  }
+  .accounts button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--text-2);
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .accounts button:hover,
+  .accounts button:focus-visible {
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+  }
+  .accounts button[aria-current] {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .accounts img,
+  .blank {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 3px;
+  }
+  .blank {
+    background: var(--surface);
+  }
+  .main {
+    margin-left: auto;
+    padding-left: 12px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
   }
   .arrow {
     margin-left: 8px;
@@ -604,7 +707,7 @@
   .pick:hover .arrow {
     color: var(--text);
   }
-  .pick:has(:focus-visible) {
+  .pick .name:focus-visible {
     outline: 2px solid var(--text-2);
     outline-offset: 4px;
     border-radius: 3px;
