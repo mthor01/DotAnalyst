@@ -268,6 +268,20 @@ def frequent_teammates(session: Session, account_id: int) -> list[int]:
     )
 
 
+def example_player(session: Session, account_id: int) -> int | None:
+    """The tour's example for the player comparison: the untracked player in the most of the account's stored
+    matches, on either team, so comparing needs no fetching. None without one."""
+    tracked = select(Account.account_id).where(Account.active)
+    return session.scalar(
+        select(OTHER.account_id)
+        .join(MatchPlayer, and_(MatchPlayer.match_id == OTHER.match_id, MatchPlayer.account_id == account_id))
+        .where(OTHER.account_id.not_in([account_id, ANONYMOUS]), OTHER.account_id.not_in(tracked))
+        .group_by(OTHER.account_id)
+        .order_by(func.count().desc(), OTHER.account_id)
+        .limit(1)
+    )
+
+
 def matchups(session: Session, where: list) -> list[dict]:
     """Per hero: games and wins with it on my team, and against it. Wins are always mine."""
     ally = SAME_TEAM.label("ally")

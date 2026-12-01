@@ -108,6 +108,12 @@ def remove_account(session: Db, account_id: int) -> dict:
     return {"account_id": account_id}
 
 
+@app.get("/api/accounts/{account_id}/example")
+def example(session: Db, account_id: int) -> dict:
+    """The tour's example player for the player comparison (queries.example_player); null without one."""
+    return {"account_id": queries.example_player(session, account_id)}
+
+
 @app.post("/api/accounts/{account_id}/teammates")
 def add_teammates(session: Db, account_id: int) -> dict:
     """Track every player with queries.TEAMMATE_GAMES games on this account's team in its newest

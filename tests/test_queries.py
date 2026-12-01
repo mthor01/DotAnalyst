@@ -584,6 +584,14 @@ def test_frequent_teammates_are_on_my_team_in_enough_of_my_newest_matches(sessio
     assert queries.frequent_teammates(session, ME) == []  # only match 3 is counted
 
 
+def test_the_tours_example_player_shares_the_most_of_my_matches_and_is_not_tracked(session):
+    assert queries.example_player(session, ME) == STRANGER  # FRIEND shares more, but is tracked
+    for match_id, day in ((4, (9, 10)), (5, (9, 11))):
+        store_match(session, make_match(match_id, day, True, {0: ME, 130: 400}))  # against me counts too
+    assert queries.example_player(session, ME) == 400
+    assert queries.example_player(session, 999) is None  # no stored matches
+
+
 def test_tournaments_count_their_games_and_teams(league):
     t = {m["match_id"]: m["start_time"] for m in LEAGUE_GAMES}
     assert queries.tournaments(league) == [
