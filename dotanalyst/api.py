@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catalog, derive, explore, league_page, league_stats, load_env, opendota, parser, poll, queries, save_env, settings, update
+from . import catalog, derive, explore, league_page, league_stats, load_env, opendota, parser, poll, queries, restart, save_env, settings, update
 from .db import DATA, Ability, Account, Hero, Item, League, LeagueCatalog, open_engine
 from .replay import ReplayError
 from .steam import ANONYMOUS, STEAM_ID_BASE, SteamError, leagues, store_avatars, store_names
@@ -226,7 +226,16 @@ def progress(session: Db) -> dict:
 
 @app.get("/api/settings")
 def get_settings() -> dict:
-    return settings.values()
+    # the page tells the restarted server from the old one by its process id
+    return {**settings.values(), "server_pid": os.getpid() if restart.running_server() else None}
+
+
+@app.post("/api/restart")
+def restart_server() -> dict:
+    """Stop the server and start it again with the same command: only one run with uvicorn from a shell, see restart."""
+    if not restart.restart_server():
+        raise HTTPException(409, "only a server started with uvicorn from a shell can restart itself")
+    return {"restarting": True}
 
 
 @app.post("/api/settings")

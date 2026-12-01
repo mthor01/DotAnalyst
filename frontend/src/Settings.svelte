@@ -32,6 +32,27 @@
     }
   }
 
+  // ---- General: Restart server, for a server run with uvicorn from a shell. The page reloads once another server
+  // process answers (in between, a request fails or waits)
+  let restarting = $state(false)
+  const pid = () => get<{ server_pid: number | null }>('settings').then((v) => v.server_pid, () => null)
+  async function restartServer() {
+    const old = s?.server_pid
+    restarting = true
+    try {
+      await post('restart')
+      status = 'Restarting the server…'
+      for (const until = Date.now() + 120_000; Date.now() < until; await new Promise((r) => setTimeout(r, 500))) {
+        const now = await pid()
+        if (now && now !== old) return location.reload()
+      }
+      status = 'The server has not come back after 2 minutes: look at the terminal it runs in.'
+    } catch (e) {
+      status = (e as Error).message
+    }
+    restarting = false
+  }
+
   // ---- Fetching
   const CHECKS: [number, string][] = [[10, '10 seconds'], [60, 'minute'], [300, '5 minutes'], [900, '15 minutes'], [3600, 'hour']]
   let newKey = $state('')
@@ -189,6 +210,12 @@
         {/if}
       </span>
     </div>
+    {#if s.server_pid}
+      <div class="row">
+        <span>Restart server<small>Stops the server as Ctrl+C does and starts it again with the same command in the same terminal, so changed code and .env count. The page reloads once it answers</small></span>
+        <button class="action" onclick={restartServer} disabled={restarting}>{restarting ? 'Restarting…' : 'Restart server'}</button>
+      </div>
+    {/if}
     <div class="row">
       <span>Data folder<small>The database, the parser output, .env and the log. The setup chooses it; to move it, reinstall</small></span>
       <span class="stack"><code>{s.data_folder}</code><button class="action" onclick={() => open('data')}>Open</button></span>

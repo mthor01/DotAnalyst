@@ -15,6 +15,7 @@ export type Settings = {
   replay_dir: string | null // null: Steam's own folder, '': none
   start_with_windows: boolean | null // null: run from source, nothing to start
   data_folder: string
+  server_pid: number | null // when Settings can restart the server (run with uvicorn from a shell), its process id
 }
 
 export const prefs = $state<{ s: Settings | null }>({ s: null })

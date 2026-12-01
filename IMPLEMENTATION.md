@@ -641,6 +641,8 @@ The settings are lines in `.env` beside the Steam key (`settings.py`, written by
 
 **Storage** is the Queue page's (`storage`).
 
+**Restart server** (General) shows only for a server run with uvicorn from a shell (`uv run uvicorn dotanalyst.api:app`): uvicorn's Ctrl+C handler is then a method of its server (`restart.running_server`); the desktop app runs uvicorn on a thread, which handles no signal, so it has no such button. `POST /api/restart` sets the server's `should_exit` (the graceful stop of Ctrl+C, so the poller and a parser it started stop too) and registers, for when the process ends, its own command line again (`sys.executable` and `sys.argv`), run in the same console and waited for: the terminal keeps the new server, its output and Ctrl+C. It gets the environment from before `.env` was read, so a changed `.env` counts. `GET /api/settings` sends `server_pid`, the process id (null when it cannot restart); the page reloads once another process answers, and gives up after 2 minutes. Known limit: each restart leaves the old process waiting under the new one until that ends.
+
 **Main profile**: at start the site opens the main profile, else the one picked last in this browser, else the first tracked one. The DotAnalyst logo always leads to the main profile's Overview (`#profile`), whichever account was shown; without a main profile it keeps the account shown. The player comparison starts with the main profile on the left (else the first tracked one) and the next tracked one on the right.
 
 ### Design
