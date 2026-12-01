@@ -221,8 +221,12 @@ ${heroName(t.hero_id)}: ${record(t.wins, t.games)}`).join('')}</title>
   .role.pick:hover {
     filter: brightness(1.2);
   }
-  .role:focus-visible {
+  /* no outline even on a click: the desktop app's WebView2 draws one around the part's bounding box on plain :focus,
+     where a browser does not. The keyboard's focus is the white edge instead */
+  .role:focus {
     outline: none;
+  }
+  .role:focus-visible {
     stroke: var(--text);
   }
   /* a hero's slice is tinted by its win rate: green from half up, red below; the others slice stays grey */
