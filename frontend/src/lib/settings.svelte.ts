@@ -71,7 +71,7 @@ export const DESIGN: Part[] = [
   { ...part('league', 'Tournament page', [
     part('league.header', 'Facts'),
     part('league.overview', 'Overview', within('league.overview', [
-      ['live', 'Live now'], ['upcoming', 'Upcoming'], ['bracket', 'Bracket'], ['groups', 'Groups and standings'],
+      ['live', 'Live now'], ['upcoming', 'Upcoming'], ['calendar', 'Calendar'], ['bracket', 'Bracket'], ['groups', 'Groups and standings'],
     ])),
     part('league.teams', 'Teams'),
     part('league.stats', 'Stats', within('league.stats', [['heroes', 'Heroes'], ['players', 'Players'], ['h2h', 'Head-to-head']])),

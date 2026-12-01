@@ -164,6 +164,7 @@ def test_page_reads_liquipedia_and_names_its_teams(session, tmp_path, monkeypatc
     page = league_page.page(session, client([]), "key", 1002, tmp_path, NOW)
     assert page["liquipedia"]["page"] == "Pro Series 5" and "matches" not in page["liquipedia"]
     assert page["liquipedia"]["groups"][0]["rows"][0]["team_id"] == 3001  # by name among OpenDota's teams
+    assert (page["liquipedia"]["groups"][0]["start"], page["liquipedia"]["groups"][0]["played"]) == (None, False)  # for the order
 
 
 def live_client(asked: list[httpx.Request]) -> httpx.Client:

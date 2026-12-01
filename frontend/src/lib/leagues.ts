@@ -36,6 +36,8 @@ export type LeagueGame = {
   dire_score: number | null
 }
 export type LeagueSeries = { series_id: number | null; best_of: number; teams: [Side, Side]; score: [number, number]; start_time: number; games: number }
+/** One series on a tournament's calendar: played (with its score) or to come (score null) */
+export type CalendarEntry = { key: string; time: number; teams: [Side, Side]; score: [number, number] | null; best_of: number | null }
 export type LeagueTeam = { team_id: number; name: string | null; logo: string | null; rating: number | null; seen: number; games: number; wins: number; series: number; series_wins: number }
 /** From Liquipedia's page source (lp_structure.py); a team Liquipedia names that no game of ours has gets team_id 0 */
 export type LpOpponent = { name: string | null; team_id: number }
@@ -56,12 +58,14 @@ export type Draft = {
   match_id: number; stored: boolean; duration: number | null; radiant_win: boolean | null
   radiant_team_id: number | null; dire_team_id: number | null; picks: [number[], number[]] | null; bans: [number[], number[]] | null
 }
-export type LpBracket = { title: string; sections: { name: 'upper' | 'lower'; rounds: { name: string; matches: LpMatch[] }[] }[] }
+/** `start`: its first dated match's time; `played`: whether any of its matches began (lp_structure.phases) */
+export type LpBracket = { title: string; start: number | null; played: boolean; sections: { name: 'upper' | 'lower'; rounds: { name: string; matches: LpMatch[] }[] }[] }
+export type LpGroup = { title: string; rows: Record_[]; start: number | null; played: boolean }
 export type Record_ = { name: string | null; team_id: number; series_wins: number; series_losses: number; map_wins: number; map_losses: number }
 export type Liquipedia = {
   page: string
   brackets: LpBracket[]
-  groups: { title: string; rows: Record_[] }[]
+  groups: LpGroup[]
   upcoming: LpMatch[]
   rosters: { name: string; team_id: number; players: { handle: string; role: string | null; sub: boolean }[] }[]
 }

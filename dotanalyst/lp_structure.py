@@ -141,6 +141,19 @@ def played(m: dict) -> bool:
     return m["winner"] is not None or any(mp["winner"] is not None or mp["match_id"] for mp in m["maps"])
 
 
+def phases(found: dict) -> None:
+    """Each bracket's and group's `start`, the time of its first dated match (None without one), and `played`, whether
+    any of its matches has begun: the page puts the phase under way first, then the older ones."""
+    for g in found["groups"]:
+        g["start"], g["played"] = _began(g.get("pool", []))
+    for b in found["brackets"]:
+        b["start"], b["played"] = _began([m for s in b["sections"] for r in s["rounds"] for m in r["matches"]])
+
+
+def _began(matches: list[dict]) -> tuple[int | None, bool]:
+    return min((m["time"] for m in matches if m["time"] is not None), default=None), any(played(m) for m in matches)
+
+
 def heading(text: str) -> str:
     """A heading's text: `{{Stage|Playoffs}}` is Playoffs, `[[Page|Group A]]` Group A."""
     text = re.sub(r"\{\{[^{}]*?\|([^{}|]*)\}\}", r"\1", text)

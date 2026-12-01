@@ -206,6 +206,7 @@ def page(session: Session, client: httpx.Client, key: str, league_id: int, data:
         lp = liquipedia.structure(client, row, data, now, catalog.status(row, now) == "finished")
         if lp:
             lp_structure.identify(lp, games, found["teams"])
+            lp_structure.phases(lp)
             lp.pop("matches")  # only needed to name the teams
             lp.pop("final", None)  # Explore's
             for g in lp["groups"]:  # members and pool only work out the rows

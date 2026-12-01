@@ -2,10 +2,14 @@
   import { get } from './lib/api'
   import Bracket from './lib/Bracket.svelte'
   import SeriesGames from './lib/SeriesGames.svelte'
+  import MatchCalendar from './lib/MatchCalendar.svelte'
+  import Match from './Match.svelte'
+  import { tick } from 'svelte'
   import { heroIcon, heroName } from './lib/constants.svelte'
   import {
     STATUS, dates, day, liquipedia, moment, money, subscribe, tierName,
-    type HeadToHead, type LeagueGame, type LeaguePage, type LpMatch, type LpOpponent, type Record_, type Side,
+    type CalendarEntry, type HeadToHead, type LeagueGame, type LeaguePage, type LeagueSeries, type LpBracket, type LpGroup, type LpMatch,
+    type LpOpponent, type Record_, type Side,
   } from './lib/leagues'
   import { shownTab } from './lib/settings.svelte'
 
@@ -46,6 +50,67 @@
   let picked = $state<LpMatch | null>(null) // the bracket series whose games are shown
   const percent = (x: number) => `${Math.round(x * 100)}%`
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+
+  // ---- Overview: the phases, the one under way first, then the older ones, then the ones still to come soonest first.
+  // A phase has begun when one of its matches has, or its first match's time is past; groups next to each other in
+  // that order share one grid, in the page's order
+  type Phase = { start: number | null; played: boolean; at: number } & ({ bracket: LpBracket } | { group: LpGroup })
+  const phases = $derived.by(() => {
+    const lp = page?.liquipedia
+    if (!lp) return []
+    const now = Date.now() / 1000
+    // Liquipedia lists the groups before the playoffs: `at` keeps that order where times say nothing
+    const all: Phase[] = [
+      ...lp.groups.map((group, i) => ({ group, start: group.start, played: group.played, at: i })),
+      ...lp.brackets.map((bracket, i) => ({ bracket, start: bracket.start, played: bracket.played, at: lp.groups.length + i })),
+    ]
+    const begun = (p: Phase) => p.played || (p.start !== null && p.start <= now)
+    const newest = (a: Phase, b: Phase) => (b.start ?? -Infinity) - (a.start ?? -Infinity) || b.at - a.at
+    const soonest = (a: Phase, b: Phase) => (a.start ?? Infinity) - (b.start ?? Infinity) || a.at - b.at
+    const ordered = [...all.filter(begun).sort(newest), ...all.filter((p) => !begun(p)).sort(soonest)]
+    const shown: ({ bracket: LpBracket } | { groups: LpGroup[] })[] = []
+    for (const p of ordered) {
+      const before = shown.at(-1)
+      if ('bracket' in p) shown.push({ bracket: p.bracket })
+      else if (before && 'groups' in before) before.groups.push(p.group)
+      else shown.push({ groups: [p.group] })
+    }
+    for (const s of shown) if ('groups' in s) s.groups.sort((a, b) => lp.groups.indexOf(a) - lp.groups.indexOf(b))
+    return shown
+  })
+  // the played series and the ones Liquipedia lists as coming; a played one opens its games on the Games tab
+  const calendar = $derived<CalendarEntry[]>([
+    ...(page?.series ?? []).map((s) => ({ key: seriesKey(s), time: s.start_time, teams: s.teams, score: s.score, best_of: s.best_of })),
+    ...(page?.liquipedia?.upcoming ?? []).flatMap((m, i) =>
+      m.time === null ? [] : [{ key: `upcoming ${i}`, time: m.time, teams: m.opponents, score: null, best_of: m.best_of }],
+    ),
+  ])
+
+  // ---- Games: a series unfolds into its games, a game (of a subscribed league) into its scoreboard and draft
+  const seriesKey = (s: LeagueSeries) => (s.series_id ? `series ${s.series_id}` : `game ${s.start_time}`)
+  /** A series' games, first first: those of its series id, or the one game a series without an id is */
+  const gamesOf = (s: LeagueSeries) =>
+    (page?.games ?? [])
+      .filter((g) => (s.series_id ? g.series_id === s.series_id : !g.series_id && g.start_time === s.start_time))
+      .sort((a, b) => a.start_time - b.start_time)
+  let openSeries = $state<string[]>([])
+  let openGames = $state<number[]>([])
+  const flipSeries = (key: string) => (openSeries = openSeries.includes(key) ? openSeries.filter((k) => k !== key) : [...openSeries, key])
+  const flipGame = (matchId: number) => (openGames = openGames.includes(matchId) ? openGames.filter((m) => m !== matchId) : [...openGames, matchId])
+  // a click anywhere on the row unfolds it, except on its links and buttons, which do their own thing
+  const onRow = (e: MouseEvent, flip: () => void) => !(e.target as Element).closest('a, button') && flip()
+  let focus = $state('') // the series a click on the calendar unfolds and scrolls to, once the Games tab shows
+  function showSeries(key: string) {
+    if (!openSeries.includes(key)) openSeries = [...openSeries, key]
+    focus = key
+    location.hash = `league/${id}/games`
+  }
+  $effect(() => {
+    if (shown !== 'games' || !focus) return
+    const key = focus
+    tick().then(() => document.getElementById(key)?.scrollIntoView({ block: 'center' }))
+    focus = ''
+  })
 
   // ---- Teams: a row opens its roster, Liquipedia's (by team or name) else the players seen in the stored games
   let open = $state<Set<number>>(new Set())
@@ -99,6 +164,10 @@
     <span class="logo-s">{#if src}<img {src} alt="" width="20" height="20" loading="lazy" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = 'hidden')} />{/if}</span>
     {@render name({ team_id: teamId, name: label })}
   </span>
+{/snippet}
+
+{#snippet openGame(g: LeagueGame)}
+  <a class="open" href={gameLink(g.match_id)} target={page?.subscribed ? undefined : '_blank'} rel="noreferrer" aria-label="Open the match of {day(g.start_time)}{page?.subscribed ? '' : ' on OpenDota'}">{page?.subscribed ? 'Open match' : 'OpenDota ↗'}</a>
 {/snippet}
 
 {#snippet opponent(o: LpOpponent)}
@@ -200,22 +269,30 @@
         </ul>
       </section>
     {/if}
-    {#if lp?.brackets.length}
-      <section data-block="league.overview.bracket">
-        {#each lp.brackets as b, i (i)}
-          <h3>{b.title}</h3>
-          <div class="card bracket"><Bracket bracket={b} {logo} onpick={(m) => (picked = m)} /></div>
-        {/each}
+    {#if calendar.length}
+      <section data-block="league.overview.calendar">
+        <h3>Calendar</h3>
+        <div class="card calendar"><MatchCalendar entries={calendar} {logo} onpick={showSeries} /></div>
       </section>
     {/if}
+    {#each phases as p, i (i)}
+      {#if 'bracket' in p}
+        <section data-block="league.overview.bracket">
+          <h3>{p.bracket.title}</h3>
+          <div class="card bracket"><Bracket bracket={p.bracket} {logo} onpick={(m) => (picked = m)} /></div>
+        </section>
+      {:else}
+        <section data-block="league.overview.groups">
+          <div class="groups">
+            {#each p.groups as g, j (j)}
+              <div><h3>{g.title}</h3>{@render table(g.rows)}</div>
+            {/each}
+          </div>
+        </section>
+      {/if}
+    {/each}
     <section data-block="league.overview.groups">
-      {#if lp?.groups.length}
-        <div class="groups">
-          {#each lp.groups as g, i (i)}
-            <div><h3>{g.title}</h3>{@render table(g.rows)}</div>
-          {/each}
-        </div>
-      {:else if page.standings.length}
+      {#if !lp?.groups.length && page.standings.length}
         <h3>Standings</h3>
         <p class="muted">Worked out from the series results{lp ? '' : ': Liquipedia has no groups of this league'}. Series, then maps, then map difference.</p>
         {@render table(page.standings)}
@@ -413,19 +490,54 @@
     {:else}
       <section data-block="league.games.series">
         <h3>Series</h3>
-        <div class="card">
-          <table>
-            <thead><tr><th>Day</th><th class="num">Team</th><th class="score">Score</th><th>Team</th><th>Format</th></tr></thead>
+        <p class="muted">Click a series for its games{page.subscribed ? ', and a game for its scoreboard and draft' : ''}.</p>
+        <div class="card wide">
+          <table class="series">
+            <thead><tr><th></th><th>Day</th><th class="num">Team</th><th class="score">Score</th><th>Team</th><th>Format</th><th></th></tr></thead>
             <tbody>
-              {#each page.series as s (s.series_id ?? `${s.start_time}`)}
+              {#each page.series as s (seriesKey(s))}
+                {@const key = seriesKey(s)}
+                {@const open = openSeries.includes(key)}
                 {@const [a, b] = s.score}
-                <tr>
+                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the arrow button is the keyboard way) -->
+                <tr id={key} class="folds" onclick={(e) => onRow(e, () => flipSeries(key))}>
+                  <td><button class="unfold" aria-expanded={open} aria-label="Games of the series on {day(s.start_time)}" onclick={() => flipSeries(key)}>{open ? '▾' : '▸'}</button></td>
                   <td class="muted">{day(s.start_time)}</td>
-                  <td class="num" class:winner={a > b}>{@render name(s.teams[0])}</td>
+                  <td class="num" class:winner={a > b}><span class="right">{@render badge(s.teams[0].team_id, s.teams[0].name)}</span></td>
                   <td class="score">{a} – {b}</td>
-                  <td class:winner={b > a}>{@render name(s.teams[1])}</td>
+                  <td class:winner={b > a}>{@render badge(s.teams[1].team_id, s.teams[1].name)}</td>
                   <td class="muted">Bo{s.best_of}</td>
+                  <td class="muted num">{s.games} {s.games === 1 ? 'game' : 'games'}</td>
                 </tr>
+                {#if open}
+                  <tr class="more">
+                    <td colspan="7">
+                      <table class="games">
+                        <tbody>
+                          {#each gamesOf(s) as g, i (g.match_id)}
+                            {@const gameOpen = openGames.includes(g.match_id)}
+                            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the arrow button is the keyboard way) -->
+                            <tr class:folds={page.subscribed} onclick={(e) => page?.subscribed && onRow(e, () => flipGame(g.match_id))}>
+                              <td>
+                                {#if page.subscribed}
+                                  <button class="unfold" aria-expanded={gameOpen} aria-label="Scoreboard of game {i + 1}" onclick={() => flipGame(g.match_id)}>{gameOpen ? '▾' : '▸'}</button>
+                                {/if}
+                              </td>
+                              <td class="muted">Game {i + 1}</td>
+                              <td class="num" class:winner={won(g, true)}><span class="right">{@render badge(g.radiant.team_id, g.radiant.name)}</span></td>
+                              <td class="score">{g.radiant_score ?? '?'} – {g.dire_score ?? '?'}<small class="muted">kills</small></td>
+                              <td class:winner={won(g, false)}>{@render badge(g.dire.team_id, g.dire.name)}</td>
+                              <td class="num">{@render openGame(g)}</td>
+                            </tr>
+                            {#if gameOpen}
+                              <tr class="more"><td colspan="6"><Match id={String(g.match_id)} brief /></td></tr>
+                            {/if}
+                          {/each}
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+                {/if}
               {/each}
             </tbody>
           </table>
@@ -440,10 +552,10 @@
               {#each page.games.slice(0, 50) as g (g.match_id)}
                 <tr>
                   <td class="muted">{day(g.start_time)}</td>
-                  <td class="num" class:winner={won(g, true)}>{@render name(g.radiant)}</td>
+                  <td class="num" class:winner={won(g, true)}><span class="right">{@render badge(g.radiant.team_id, g.radiant.name)}</span></td>
                   <td class="score">{g.radiant_score ?? '?'} – {g.dire_score ?? '?'}</td>
-                  <td class:winner={won(g, false)}>{@render name(g.dire)}</td>
-                  <td class="num"><a class="open" href={gameLink(g.match_id)} target={page.subscribed ? undefined : '_blank'} rel="noreferrer" aria-label="Open the match of {day(g.start_time)}{page.subscribed ? '' : ' on OpenDota'}">{page.subscribed ? 'Open match' : 'OpenDota ↗'}</a></td>
+                  <td class:winner={won(g, false)}>{@render badge(g.dire.team_id, g.dire.name)}</td>
+                  <td class="num">{@render openGame(g)}</td>
                 </tr>
               {/each}
             </tbody>
@@ -607,5 +719,32 @@
   }
   .winner {
     font-weight: 700;
+  }
+  /* the first team's logo next to the score, as the second's is */
+  .right :global(.badge) {
+    flex-direction: row-reverse;
+  }
+  .calendar {
+    padding: 12px 14px;
+  }
+  .series {
+    min-width: 680px;
+  }
+  .unfold {
+    padding: 2px 6px;
+    background: none;
+    border: 0;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .more > td {
+    padding: 8px 12px 14px;
+    background: var(--page);
+  }
+  .games {
+    width: 100%;
+  }
+  .games small {
+    margin-left: 4px;
   }
 </style>

@@ -217,3 +217,16 @@ def test_final_without_a_root_is_the_match_that_feeds_none_and_two_roots_name_no
     assert lp.structure(pages, {"Bracket/4DE": no_root}, NOV_20)["winner"] == "Team B"
     two = [{**s, "root": s["id"] in ("R04-M001", "R03-M001")} for s in LAYOUT]  # a qualifier: each root advances a team
     assert lp.structure(pages, {"Bracket/4DE": two}, NOV_20)["winner"] is None
+
+
+def test_phases_get_their_first_match_time_and_whether_they_began():
+    def m(time, winner=None, match_id=None):
+        return {"time": time, "winner": winner, "maps": [{"winner": None, "match_id": match_id}]}
+
+    found = {
+        "groups": [{"title": "Group A", "pool": [m(300, winner=0), m(100, winner=1)]}, {"title": "Group B", "pool": []}],
+        "brackets": [{"title": "Playoffs", "sections": [{"rounds": [{"matches": [m(None), m(900, match_id=5)]}, {"matches": [m(800)]}]}]}],
+    }
+    lp.phases(found)
+    assert [(g["start"], g["played"]) for g in found["groups"]] == [(100, True), (None, False)]
+    assert (found["brackets"][0]["start"], found["brackets"][0]["played"]) == (800, True)  # a game of match 5 is on
