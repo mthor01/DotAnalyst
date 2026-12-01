@@ -144,7 +144,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    max-width: 520px;
+    max-width: var(--map-max, 520px); /* as wide as the map above */
     margin: 10px 0 8px;
     color: var(--text-2);
     font-variant-numeric: tabular-nums;
