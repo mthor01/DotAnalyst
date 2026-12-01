@@ -1,6 +1,7 @@
 <script lang="ts">
   import { get, post, type Account, type TournamentRow } from './lib/api'
   import { DESIGN, hiddenIds, prefs, remove, saveSettings, type Part } from './lib/settings.svelte'
+  import { tour } from './lib/Tour.svelte'
 
   let { tab, accounts, onaccounts }: { tab: string; accounts: Account[]; onaccounts: () => void } = $props()
   const TABS = { general: 'General', fetching: 'Fetching', accounts: 'Accounts', data: 'Data', design: 'Design', about: 'About' }
@@ -216,6 +217,10 @@
         <button class="action" onclick={restartServer} disabled={restarting}>{restarting ? 'Restarting…' : 'Restart server'}</button>
       </div>
     {/if}
+    <div class="row">
+      <span>Tour<small>The short tour of the main features that follows the first start</small></span>
+      <button class="action" onclick={() => (tour.step = 0)}>Start the tour</button>
+    </div>
     <div class="row">
       <span>Data folder<small>The database, the parser output, .env and the log. The setup chooses it; to move it, reinstall</small></span>
       <span class="stack"><code>{s.data_folder}</code><button class="action" onclick={() => open('data')}>Open</button></span>

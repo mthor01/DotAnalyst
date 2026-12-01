@@ -11,7 +11,9 @@
   import League from './League.svelte'
   import Tournaments from './Tournaments.svelte'
   import Settings from './Settings.svelte'
-  import { hiddenIds, isHidden, loadSettings, prefs, type Settings as Values } from './lib/settings.svelte'
+  import Setup from './lib/Setup.svelte'
+  import Tour, { tour } from './lib/Tour.svelte'
+  import { hiddenIds, isHidden, loadSettings, prefs } from './lib/settings.svelte'
 
   const PAGES = { profile: 'Profile', compare: 'Player comparison', tournaments: 'Tournaments', queue: 'Queue', settings: 'Settings' }
   const NAV: Page[] = ['profile', 'compare', 'tournaments'] // the page tabs; the progress bar opens Queue, the gear Settings
@@ -91,8 +93,10 @@
     const main = prefs.s?.main_account
     if (main && accounts.some((a) => String(a.account_id) === main)) filters.account_id = main
   }
+  let setupOpen = $state(false) // the first start: no Steam Web API key yet
   Promise.all([loadAccounts(), loadConstants(), loadSettings()]).then(
     ([found]) => {
+      setupOpen = !prefs.s?.steam_key
       // the main profile from the settings, else the one picked last
       const known = (id: string | null | undefined) => found.some((a) => String(a.account_id) === id)
       const main = prefs.s?.main_account
@@ -156,16 +160,14 @@
   }
   const focus = (input: HTMLInputElement) => input.focus()
 
-  const steamKey = $derived(prefs.s?.steam_key ?? true) // the server has a Steam Web API key; without one no new matches are fetched
-  let newKey = $state('')
-  let keyError = $state('')
-  async function saveKey(event: SubmitEvent) {
-    event.preventDefault()
-    try {
-      prefs.s = await post<Values>('settings/steam-key', { key: newKey })
-    } catch (e) {
-      keyError = (e as Error).message
-    }
+  /** The setup is done: its profile opens and the tour starts, while the first check fetches the profile's matches */
+  async function setUp(accountId: string) {
+    setupOpen = false
+    await loadAccounts()
+    filters.account_id = accountId
+    location.hash = 'profile'
+    tour.step = 0
+    check() // now rather than at the poller's next round; the page is built anew once they are in
   }
 
   /** Asks the server again for what the page shows, without looking for new games */
@@ -224,7 +226,7 @@
           <button class="action" type="button" onclick={() => (adding = false)}>Cancel</button>
         </form>
       {:else}
-        <button class="action" onclick={() => (adding = true)}>Add profile</button>
+        <button class="action" data-tour="add-profile" onclick={() => (adding = true)}>Add profile</button>
       {/if}
       {#if !league || teamId}<!-- the tournament pages have none: the poller fetches their games -->
         <span class="muted" role="status">{checked}</span>
@@ -233,14 +235,6 @@
       <a class="action gear" href="#settings" aria-current={page === 'settings' ? 'page' : undefined} title="Settings" aria-label="Settings">⚙</a>
     </div>
   </header>
-  {#if !steamKey}
-    <form class="add" onsubmit={saveKey}>
-      <span>No new matches are fetched without a Steam Web API key. Get one at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">steamcommunity.com/dev/apikey</a>:</span>
-      <input bind:value={newKey} required aria-label="Steam Web API key" placeholder="Steam Web API key" size="34" />
-      <button class="action">Save</button>
-      <span class="error" role="alert">{keyError}</span>
-    </form>
-  {/if}
 
   <div class="layout" class:paneled={showFilters} style:--below-tabs="{belowTabs}px">
   {#if showFilters}
@@ -360,4 +354,6 @@
   {/key}
   </div>
   </div>
+  {#if setupOpen}<Setup ondone={setUp} />{/if}
+  <Tour maxAge={prefs.s?.max_age_days ?? 90} />
 </main>

@@ -109,6 +109,7 @@
     <li class="card adder">
       <button
         class="action"
+        data-tour="add-teammates"
         onclick={addTeammates}
         disabled={tracking}
         title="Adds every player with {TEAMMATE_GAMES} or more games on their team in their last {TEAMMATE_MATCHES} matches"

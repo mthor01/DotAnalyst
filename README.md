@@ -24,7 +24,7 @@ How it works:
 ## Install
 
 1. Download [`DotAnalyst-Setup.exe`](https://github.com/mthor01/DotAnalyst/releases/latest/download/DotAnalyst-Setup.exe) and run it. It installs DotAnalyst for the current user, without admin rights, with a Start menu entry. The program bundles Python, the site and the parser with its Java runtime, so it needs nothing else installed. The setup is not signed, so Windows may warn about an unknown publisher first (**More info → Run anyway**).
-2. Start DotAnalyst. It opens in its own window and asks at the top of the page for a Steam Web API key, which you get at <https://steamcommunity.com/dev/apikey>.
+2. Start DotAnalyst. It opens in its own window and, the first time, asks for a Steam Web API key, which you get at <https://steamcommunity.com/dev/apikey>, and your profile (friend id or Steam id). Then it opens your profile with a short tour of the main features.
 3. Add the players you want to follow (see [Adding players](#adding-players)). Their matches and replays load in the background.
 
 The setup asks for:
@@ -54,7 +54,7 @@ The setup is written for Windows; every command runs in PowerShell, in the repo 
    ```powershell
    Set-Content .env "STEAM_API_KEY=$(Read-Host 'Steam API key')"
    ```
-   `.env` is in `.gitignore`, so git never commits it. The commands and the server read it when it is there. Without it the site still runs and step 4 still works, but no new matches are fetched, and the site asks for the key at the top of the page, saving it in `.env` itself.
+   `.env` is in `.gitignore`, so git never commits it. The commands and the server read it when it is there. Without it the site still runs and step 4 still works, but no new matches are fetched, and the site asks for the key and your profile when it opens, saving the key in `.env` itself.
 4. Fetch hero and item names:
    ```powershell
    uv run python -m dotanalyst sync-constants
