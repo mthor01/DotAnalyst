@@ -129,7 +129,7 @@ This fetches the games of the tracked tournaments; the first run for a big leagu
 uv run python -m dotanalyst sync-leagues
 ```
 
-After that, the running server gets the newest ones every minute, and the button "Check for new league games" on the Tournaments page at once.
+After that, the running server gets the newest ones every minute.
 
 ### Adding a tournament
 

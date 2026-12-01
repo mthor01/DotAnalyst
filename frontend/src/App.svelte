@@ -226,10 +226,10 @@
       {:else}
         <button class="action" onclick={() => (adding = true)}>Add profile</button>
       {/if}
-      <span class="muted" role="status">{checked}</span>
-      <button class="action" onclick={check} disabled={checking}>
-        {checking ? 'Checking…' : teamId ? 'Refresh' : league ? 'Check for new league games' : 'Check for new games'}
-      </button>
+      {#if !league || teamId}<!-- the tournament pages have none: the poller fetches their games -->
+        <span class="muted" role="status">{checked}</span>
+        <button class="action" onclick={check} disabled={checking}>{checking ? 'Checking…' : teamId ? 'Refresh' : 'Check for new games'}</button>
+      {/if}
       <a class="action gear" href="#settings" aria-current={page === 'settings' ? 'page' : undefined} title="Settings" aria-label="Settings">⚙</a>
     </div>
   </header>

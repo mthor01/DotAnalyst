@@ -222,7 +222,7 @@ Not built: a season filter, fetching the replays of league games older than 90 d
 
 The top bar ends in a button that fetches now instead of in the step's next round. The page shows what was found and loads its data again.
 
-- On the Teams pages it reads "Check for new league games": `POST /api/teams/refresh` runs `sync-leagues`, about 50 seconds.
+- On a team page it reads "Refresh": `POST /api/teams/refresh` runs `sync-leagues`, about 50 seconds, then asks for the team's players' games. The other tournament pages have no button (December 2026): the poller fetches their games.
 - Everywhere else it reads "Check for new games": `POST /api/refresh` runs the accounts step once (new matches of every account). It answers with the new matches and how many matches still have no replay; the downloads step fetches those on its own (since 2026-11-20; before, it ran a whole poll including the replays).
 - Each check shares a lock with the step that does the same work, so the two never fetch at the same time; a check started during that step's round waits for it.
 
