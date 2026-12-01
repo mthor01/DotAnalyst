@@ -281,10 +281,30 @@
     value === null ? '–' : kind === 'signed' ? signed(value) : kind === 'tenths' ? value.toFixed(1) : kind === 'clock' ? clock(Math.round(value))
       : kind === 'percent' ? `${Math.round(value)}%` : Math.round(value).toLocaleString('en-GB')
 
-  // ---- activity: games per day over the last 6 months, one column per week from Monday
+  // ---- activity: games per day over the last 6 months, one column per week from Monday. It takes every filter but
+  // Matches and Time, so it always shows the whole 6 months
   const dayOf = (d: Date) => d.toLocaleDateString('en-CA')
+  const firstDay = (() => {
+    const day = new Date()
+    day.setHours(0, 0, 0, 0)
+    day.setMonth(day.getMonth() - 6)
+    day.setDate(day.getDate() - ((day.getDay() + 6) % 7)) // back to that week's Monday
+    return day
+  })()
+  let activity = $state.raw<MatchRow[]>([])
+  const activityQuery = $derived.by(() => {
+    const params = new URLSearchParams([...new URLSearchParams(query)].filter(([k]) => !['last', 'date_from', 'date_to'].includes(k)))
+    params.set('date_from', dayOf(firstDay))
+    return params.toString()
+  })
+  $effect(() => {
+    if (shown !== 'overview') return
+    let current = true
+    get<MatchRow[]>('matches', activityQuery).then((found) => current && (activity = found), () => {}) // the main fetch reports errors
+    return () => (current = false)
+  })
   const perDay = $derived(
-    recent.reduce((m, r) => {
+    activity.reduce((m, r) => {
       const key = dayOf(new Date(r.start_time * 1000))
       const day = m.get(key) ?? { games: 0, wins: 0 }
       return m.set(key, { games: day.games + 1, wins: day.wins + r.win })
@@ -297,10 +317,7 @@
     return () => watch.disconnect()
   }
   const weeks = $derived.by(() => {
-    const day = new Date()
-    day.setHours(0, 0, 0, 0)
-    day.setMonth(day.getMonth() - 6)
-    day.setDate(day.getDate() - ((day.getDay() + 6) % 7)) // back to that week's Monday
+    const day = new Date(firstDay)
     const found: { date: Date; games: number; wins: number }[][] = []
     for (const now = new Date(); day <= now; day.setDate(day.getDate() + 1)) {
       if (day.getDay() === 1) found.push([])
