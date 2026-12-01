@@ -568,7 +568,7 @@
       <section class="card" data-block={block}>
         <table class="lanes">
           <thead>
-            <tr><th></th><th>Match</th><th>Your heroes</th><th>Enemy heroes</th><th>Result</th><th class="num">Net worth lead</th><th class="num">Last-hit lead</th><th class="num">Deaths</th></tr>
+            <tr><th></th><th>Date</th><th>Your heroes</th><th>Enemy heroes</th><th>Result</th><th class="num">Net worth lead</th><th class="num">Last-hit lead</th><th class="num">Deaths</th><th></th></tr>
           </thead>
           <tbody>
             {#each games as r (r.match_id)}
@@ -578,7 +578,7 @@
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the arrow button is the keyboard way) -->
               <tr class="folds" onclick={(e) => !(e.target as Element).closest('a, button') && unfoldLane(r.match_id)}>
                 <td><button class="unfold" aria-expanded={open} aria-label="Unfold the match of {date(r.start_time)}" onclick={() => unfoldLane(r.match_id)}>{open ? '▾' : '▸'}</button></td>
-                <td><a href="#match/{r.match_id}">{date(r.start_time)}</a></td>
+                <td>{date(r.start_time)}</td>
                 <!-- the whole lane on both sides: you first, then your lane partners -->
                 {#each [[r.hero_id, ...r.lane_allies], r.lane_enemies] as side}
                   <td class="laners">
@@ -589,9 +589,10 @@
                 <td class="num" class:good={nw !== null && nw > 0} class:bad={nw !== null && nw < 0}>{shownStat(nw, 'signed')}</td>
                 <td class="num" class:good={cs !== null && cs > 0} class:bad={cs !== null && cs < 0}>{shownStat(cs, 'signed')}</td>
                 <td class="num">{shownStat(r.deaths_by_10, 'tenths')}</td>
+                <td><a class="open" href="#match/{r.match_id}" aria-label="Open the match of {date(r.start_time)}">Open match</a></td>
               </tr>
               {#if open}
-                <tr class="more"><td colspan="8"><Match id={String(r.match_id)} brief draft={false} /></td></tr>
+                <tr class="more"><td colspan="9"><Match id={String(r.match_id)} brief draft={false} /></td></tr>
               {/if}
             {/each}
           </tbody>

@@ -178,7 +178,7 @@
               {/if}
             </td>
             <td class="muted"><ReplaySign match_id={r.match_id} state={r.replay_state} start_time={r.start_time} /></td>
-            <td><a class="open" href="#match/{r.match_id}" title="Open the match" aria-label="Open the match on {date(r.start_time)}">↗</a></td>
+            <td><a class="open" href="#match/{r.match_id}" aria-label="Open the match of {date(r.start_time)}">Open match</a></td>
           </tr>
           {#if open}<tr class="more"><td colspan={COLUMNS}><Match id={String(r.match_id)} brief draft={false} /></td></tr>{/if}
         {/each}

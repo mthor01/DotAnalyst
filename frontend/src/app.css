@@ -402,11 +402,22 @@ tbody tr:last-child td {
 tr.folds {
   cursor: pointer; /* the whole row unfolds */
 }
+/* the way to a match page, the same everywhere a list names matches: a small button at the row's end */
 a.open {
   display: inline-block;
-  padding: 0 6px;
-  font-size: 16px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
   text-decoration: none;
+}
+a.open:hover {
+  border-color: var(--text-2);
 }
 /* only the row's own cells: an unfolded row (.more) holds whole tables, whose rows light up on their own */
 tbody tr:not(.more):hover > td {

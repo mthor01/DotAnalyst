@@ -392,7 +392,7 @@
 
   {:else if tab === 'games'}
   <h2>Games</h2>
-  <p class="muted">Click a game to unfold it, ↗ opens it.<About>Unfolded: its draft, first Tormentor, scoreboard and, with a parsed replay, the lead and the lanes. One without a replay has a button under Replay that requests it.</About></p>
+  <p class="muted">Click a game to unfold it; Open match opens its page.<About>Unfolded: its draft, first Tormentor, scoreboard and, with a parsed replay, the lead and the lanes. One without a replay has a button under Replay that requests it.</About></p>
   <div class="card tall">
     <table>
       <thead>
@@ -429,7 +429,7 @@
             <td class="sides">{@render icons(g.picks)}{@render icons(g.picks_against)}</td>
             <td class="sides">{@render icons(g.bans)}{@render icons(g.bans_against)}</td>
             <td class="muted"><ReplaySign match_id={g.match_id} state={g.replay_state} start_time={g.start_time} /></td>
-            <td><a class="open" href="#match/{g.match_id}" title="Open the game" aria-label="Open the game on {date(g.start_time)}">↗</a></td>
+            <td><a class="open" href="#match/{g.match_id}" aria-label="Open the match of {date(g.start_time)}">Open match</a></td>
           </tr>
           {#if open}
             <tr class="more">

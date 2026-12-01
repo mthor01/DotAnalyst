@@ -443,7 +443,7 @@
                   <td class="num" class:winner={won(g, true)}>{@render name(g.radiant)}</td>
                   <td class="score">{g.radiant_score ?? '?'} – {g.dire_score ?? '?'}</td>
                   <td class:winner={won(g, false)}>{@render name(g.dire)}</td>
-                  <td class="num"><a href={gameLink(g.match_id)} target={page.subscribed ? undefined : '_blank'} rel="noreferrer">{page.subscribed ? 'Open' : 'OpenDota ↗'}</a></td>
+                  <td class="num"><a class="open" href={gameLink(g.match_id)} target={page.subscribed ? undefined : '_blank'} rel="noreferrer" aria-label="Open the match of {day(g.start_time)}{page.subscribed ? '' : ' on OpenDota'}">{page.subscribed ? 'Open match' : 'OpenDota ↗'}</a></td>
                 </tr>
               {/each}
             </tbody>
