@@ -163,6 +163,20 @@ def request_replay(match_id: int) -> dict:
     return {"replay_state": state}
 
 
+@app.post("/api/matches/{match_id}/reparse")
+def reparse_replay(match_id: int) -> dict:
+    """Download and parse this match's replay again, with the parser as it is now. About half a minute."""
+    try:
+        done = poll.refresh_replay(engine, match_id, again=True)
+    except ReplayError as error:
+        raise HTTPException(502, str(error)) from None
+    if done is None:
+        raise HTTPException(404, f"match {match_id} has no parsed replay to parse again")
+    if not done:
+        raise HTTPException(410, "Valve no longer has this replay; the stored one is kept")
+    return {"reparsed": True}
+
+
 @app.get("/api/matches/{match_id}/positions")
 def positions(match_id: int, start: int, end: int) -> list[dict]:
     log = DATA / "raw" / f"{match_id}.jsonl.gz"

@@ -209,6 +209,29 @@ def test_a_requested_replay_is_fetched_whatever_the_age_of_the_match(session, tm
     assert request_replay(session, client, NOT_STORED, tmp_path) is None
 
 
+def test_a_parsed_replay_is_parsed_again_only_when_asked_and_kept_when_valve_dropped_it(session, tmp_path):
+    """A newer parser reads more of a replay: reparse replaces the stored log, unless there is no new whole one."""
+    add_match(session, GOOD, age_days=10)
+    add_match(session, 2, age_days=10)  # no parsed replay: nothing to parse again
+    client = network([], opendota=(200, OPENDOTA), valve=(200, zstd.compress(REPLAY)))
+    assert request_replay(session, client, GOOD, tmp_path) == "parsed"
+    log = tmp_path / "raw" / f"{GOOD}.jsonl.gz"
+    log.write_bytes(gzip.compress(b"an older parser's log"))
+    session.query(PlayerMinute).delete()  # and the stats worked out from it
+    session.commit()
+
+    calls = []
+    assert poll.reparse(session, network(calls, opendota=(200, OPENDOTA), valve=(200, zstd.compress(REPLAY))), GOOD, tmp_path)
+    assert to("valve.net", calls) == [f"http://replay{CLUSTER}.valve.net/570/{GOOD}_519105714.dem.bz2"]
+    assert gzip.decompress(log.read_bytes()) == LOG
+    assert {row.match_id for row in session.query(PlayerMinute)} == {GOOD}  # its stats computed anew
+
+    assert poll.reparse(session, network([], opendota=(200, OPENDOTA)), GOOD, tmp_path) is False  # Valve answers 404
+    assert session.get(Match, GOOD).replay_state == "parsed" and gzip.decompress(log.read_bytes()) == LOG
+    assert poll.reparse(session, client, 2, tmp_path) is None
+    assert poll.reparse(session, client, NOT_STORED, tmp_path) is None
+
+
 def league_game(session: Session, match_id: int, age_days: float) -> dict:
     game = json.loads((FIXTURES / "league_details.json").read_text(encoding="utf-8"))["result"]["matches"][0]
     game.update(match_id=match_id, cluster=CLUSTER, start_time=int(time.time() - age_days * DAY))

@@ -67,6 +67,21 @@
     }
     asking = false
   }
+  // ---- a parsed match can be parsed again, when a newer parser reads more of a replay
+  let reparsing = $state(false)
+  let reparsed = $state('') // how the last reparse went
+  async function reparse() {
+    reparsing = true
+    reparsed = ''
+    try {
+      await post(`matches/${id}/reparse`)
+      match = await get<MatchDetail>(`matches/${id}`)
+      reparsed = 'Parsed again.'
+    } catch (e) {
+      reparsed = (e as Error).message
+    }
+    reparsing = false
+  }
 
   // ---- the page is split into parts; all but the first two need the replay, the draft one a game with a draft
   const TABS = { general: 'General', draft: 'Draft', graphs: 'Graphs', laning: 'Laning', builds: 'Builds', map: 'Wards and deaths', fights: 'Teamfights' } // prettier-ignore
@@ -503,6 +518,14 @@
         {new Date(match.start_time * 1000).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
         <br />match {match.match_id}
       </p>
+      {#if match.replay_state === 'parsed'}
+        <p class="muted reparse">
+          <button class="link" onclick={reparse} disabled={reparsing} title="Download the replay again and read it with the parser as it is now, for what a newer parser reads (all bans of a ranked game, say). The stored replay data stays if anything goes wrong.">
+            {reparsing ? 'Parsing again, about half a minute…' : 'Parse the replay again'}
+          </button>
+          {#if reparsed}<span role="status">{reparsed}</span>{/if}
+        </p>
+      {/if}
     </div>
     {@render side(teams[1], !match.radiant_win)}
   </header>
@@ -1128,6 +1151,27 @@
   .kills span {
     font-size: 16px;
     color: var(--text-2);
+  }
+  .reparse {
+    display: grid;
+    gap: 2px;
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .reparse button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--series-1);
+    font: inherit;
+    cursor: pointer;
+  }
+  .reparse button:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+  .reparse button:disabled {
+    color: var(--muted);
+    cursor: progress;
   }
   .result {
     font-weight: 700;

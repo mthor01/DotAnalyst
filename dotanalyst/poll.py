@@ -612,25 +612,47 @@ def request_replay(
         store_match(session, league.raw_json)
         session.flush()
         match = session.get(Match, match_id)
-    if match.replay_state != "parsed":  # a stored replay is never fetched again
-        salt = None
-        if alt:
-            try:
-                salt = steam_salts([match_id], data).get(match_id)
-            except ReplayError as error:
-                log.warning("replay salt from Steam: %s; asking OpenDota instead", error)
-        if fetch_replay(session, match, client, data, salt):
+    if match.replay_state != "parsed":  # a stored replay is never fetched again, unless reparse is asked for
+        if fetch_replay(session, match, client, data, alt_salt(match_id, data, alt)):
             derive_match(session, match_id, data / "raw")
     return match.replay_state
 
 
-def refresh_replay(engine: Engine, match_id: int) -> str | None:
-    """`request_replay`, asked for from the site. Whatever stops it is a ReplayError."""
+def alt_salt(match_id: int, data: Path, alt: bool) -> int | None:
+    """The replay salt from Steam through the alt account, else None, and OpenDota is asked for it."""
+    if alt:
+        try:
+            return steam_salts([match_id], data).get(match_id)
+        except ReplayError as error:
+            log.warning("replay salt from Steam: %s; asking OpenDota instead", error)
+    return None
+
+
+def reparse(session: Session, client: httpx.Client, match_id: int, data: Path = DATA, alt: bool = False) -> bool | None:
+    """Download and parse a parsed match's replay again, with the parser as it is now, and compute its stats anew:
+    asked for from the match page, when a newer parser reads more of a replay. False when Valve no longer has the
+    replay, None for a match without a parsed replay. The stored log is replaced only by a whole new one, so whatever
+    goes wrong leaves the match as it was."""
+    match = session.get(Match, match_id)
+    if match is None or match.replay_state != "parsed":
+        return None
+    state = download_and_parse(match_id, match.cluster, client, data, alt_salt(match_id, data, alt))
+    if state == "failed":
+        raise ReplayError(f"match {match_id}: the new parser output is incomplete; the stored one is kept")
+    if state is None:
+        return False
+    derive_match(session, match_id, data / "raw")
+    return True
+
+
+def refresh_replay(engine: Engine, match_id: int, again: bool = False) -> str | bool | None:
+    """`request_replay`, or `reparse` when again, asked for from the site. Whatever stops it is a ReplayError."""
     if not claim(match_id):
         raise ReplayError("the poller is fetching this replay right now; it shows up here once it is parsed")
     try:
         with Session(engine) as session, httpx.Client() as client:
-            return request_replay(session, client, match_id, alt=bool(os.environ.get("STEAM_ALT_USER")))
+            ask = reparse if again else request_replay
+            return ask(session, client, match_id, alt=bool(os.environ.get("STEAM_ALT_USER")))
     except (OSError, httpx.HTTPError) as error:
         reason = f"the download or the parser failed ({type(error).__name__}); does the parser answer on port 5600?"
         raise ReplayError(reason) from error
