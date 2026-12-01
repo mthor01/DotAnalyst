@@ -74,18 +74,29 @@ jobs:
       - name: Install and uninstall the setup
         if: steps.check.outputs.new == 'true'
         run: |
-          # silent: the app is not started, and the uninstall keeps the user's data without asking
+          # silent: the app is not started, and the uninstall keeps the user's data without asking.
+          # A failure is an ::error:: annotation with the end of Inno Setup's log: the API shows annotations to anyone,
+          # the job log only to those signed in
           $dir = "$env:RUNNER_TEMP\da"
           $data = "$env:LOCALAPPDATA\DotAnalyst"
-          Start-Process -Wait build\installer\DotAnalyst-Setup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/DIR=$dir"
-          if (-not (Test-Path "$dir\DotAnalyst.exe")) { throw "the setup installed no DotAnalyst.exe" }
+          $setupLog = "$env:RUNNER_TEMP\setup.log"
+          $removeLog = "$env:RUNNER_TEMP\uninstall.log"
+          function Fail([string]$why, [string]$log) {
+            $tail = if (Test-Path $log) { (Get-Content $log -Tail 12) -join ' | ' } else { 'none' }
+            Write-Host "::error::$why Log: $tail"
+            exit 1
+          }
+          $p = Start-Process -Wait -PassThru build\installer\DotAnalyst-Setup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/DIR=$dir", "/LOG=$setupLog"
+          if ($p.ExitCode) { Fail "the setup ended with exit code $($p.ExitCode)." $setupLog }
+          if (-not (Test-Path "$dir\DotAnalyst.exe")) { Fail "the setup installed no DotAnalyst.exe." $setupLog }
           New-Item -ItemType Directory -Force "$data\data" | Out-Null
           Set-Content "$data\data\dotanalyst.db" "user data"
-          Start-Process -Wait "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES"
+          $p = Start-Process -Wait -PassThru "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/LOG=$removeLog"
+          if ($p.ExitCode) { Fail "the uninstall ended with exit code $($p.ExitCode)." $removeLog }
           # the uninstaller goes on in a copy of itself after unins000.exe returns
           for ($i = 0; $i -lt 60 -and (Test-Path "$dir\DotAnalyst.exe"); $i++) { Start-Sleep 1 }
-          if (Test-Path "$dir\DotAnalyst.exe") { throw "the uninstall left DotAnalyst.exe" }
-          if (-not (Test-Path "$data\data\dotanalyst.db")) { throw "the uninstall deleted the user's data" }
+          if (Test-Path "$dir\DotAnalyst.exe") { Fail "the uninstall left DotAnalyst.exe." $removeLog }
+          if (-not (Test-Path "$data\data\dotanalyst.db")) { Fail "the uninstall deleted the user's data." $removeLog }
 
       - name: Parse a replay with the new parser
         id: smoke
