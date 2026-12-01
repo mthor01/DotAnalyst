@@ -419,22 +419,22 @@
         ['Kill participation', teamKills ? `${Math.round((100 * (p.kills + p.assists)) / teamKills)}%` : '–', "Kills and assists, of the team's kills"],
         ['Teamfights', `${inFights} of ${fights.length}`, 'Teamfights from 10:00 on that the hero took part in'],
         ['Deaths in teamfights', `${died.filter((d) => d.in_teamfight).length} of ${died.length}`],
-        fromTotals('Stun duration', total && `${total.stuns.toFixed(1)} s`, 'Seconds of stun the hero dealt, as the replay counts it'),
-        fromTotals('Healing of allies', total && number(total.healing), 'What the hero healed the other heroes of its team; healing itself does not count'),
-        fromTotals('Damage taken from heroes', total && number(total.damage_taken), 'After armour and resistances, as the combat log records it'),
+        fromTotals('Stun duration', total && `${total.stuns.toFixed(1)} s`),
+        fromTotals('Healing of allies', total && number(total.healing)),
+        fromTotals('Damage taken from heroes', total && number(total.damage_taken)),
       ]],
       ['Farming', [
         ['Lane', lane ? LANES[lane as keyof typeof LANES] : '–'],
         [`Last hits at ${laneMinute}:00`, number(early?.last_hits)],
         [`Denies at ${laneMinute}:00`, number(early?.denies)],
-        ['Camps stacked', number(minuteRow.get(`${slot}:${lastMinute}`)?.camps_stacked), 'As the replay counts them, up to the last full minute'],
-        fromTotals('Tower damage', total && number(total.tower_damage), 'Damage to towers, as the replay counts it'),
+        ['Camps stacked', number(minuteRow.get(`${slot}:${lastMinute}`)?.camps_stacked)],
+        fromTotals('Tower damage', total && number(total.tower_damage)),
       ]],
       ['Vision and map', [
         ['Observers placed', String(placed('obs'))],
         ['Sentries placed', String(placed('sen'))],
-        ['Enemy wards destroyed', String(dewarded), 'Wards of the other side the hero destroyed in this match'],
-        fromTotals('Runes picked up', total && String(total.runes), 'Runes taken or bottled, as the replay counts them'),
+        ['Enemy wards destroyed', String(dewarded)],
+        fromTotals('Runes picked up', total && String(total.runes)),
       ]],
     ] // prettier-ignore
   }
@@ -613,7 +613,7 @@
                           <h3>{title}</h3>
                           <dl>
                             {#each stats as [label, value, why]}
-                              <div><dt>{label}{#if why}<About>{why}</About>{/if}</dt><dd>{value}</dd></div>
+                              <div title={why}><dt>{label}</dt><dd>{value}</dd></div>
                             {/each}
                           </dl>
                         </section>

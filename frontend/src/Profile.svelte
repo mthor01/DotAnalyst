@@ -163,32 +163,10 @@
     ]],
   ] as const) // prettier-ignore
 
-  /** The "?" beside a stat of the Laning and Warding lists that needs more than its name, by `list title: label` */
-  const PER_MATCH = 'per match, averaged over the selected matches with a parsed replay'
-  const EXPLAIN: Record<string, string> = {
-    'Observers: Placed': `Observer wards you placed ${PER_MATCH}.`,
-    'Observers: Uptime': 'How long your observers stood on average, until they expired or the enemy destroyed them. One still standing when the game ended is left out.',
-    'Observers: Dewarded by the enemy': 'The share of all the observers you placed in the selected matches that the enemy destroyed.',
-    'Sentries: Placed': `Sentry wards you placed ${PER_MATCH}.`,
-    'Sentries: Dewarded by the enemy': 'The share of all the sentries you placed in the selected matches that the enemy destroyed.',
-    'Enemy wards destroyed: Observers': `Enemy observers you destroyed ${PER_MATCH}.`,
-    'Enemy wards destroyed: Sentries': `Enemy sentries you destroyed ${PER_MATCH}.`,
-    'Farm: Camps pulled': 'Camps you pulled into your lane creeps before 10:00, per match. The replay has no record of a pull: it is worked out from lane creeps and neutral creeps killing each other.',
-    'Fights: Kills': 'Your kills before 10:00, per match.',
-    'Fights: Deaths': 'Your deaths before 10:00, per match.',
-    'Fights: Damage dealt': 'What your hero dealt to enemy heroes in the first 10 minutes, per match.',
-    'Fights: Damage taken': 'What your hero took from enemy heroes in the first 10 minutes, per match.',
-    'Your lane vs the enemy lane: Net worth lead': 'Net worth of your side in your lane minus that of the enemies in it, at 10:00. Above +500 counts as a won lane, below −500 as a lost one.',
-    'Your lane vs the enemy lane: Last-hit lead': 'Last hits of your side in your lane minus those of the enemies in it, at 10:00.',
-    'Your lane vs the enemy lane: Deny lead': 'Denies of your side in your lane minus those of the enemies in it, at 10:00.',
-    "Your lane vs the enemy lane: Your lane's damage": 'What you and your lane partners dealt to enemy heroes by 10:00, per match.',
-    "Your lane vs the enemy lane: Enemy lane's damage": 'What the enemies in your lane dealt to your side by 10:00, per match.',
-  }
-
   // ---- averages at the bottom of the Overview, in sections, each with its spread and its trend
   const FEW = 10 // a stat over fewer matches than this is dimmed as rough, and gets no trend
   /** `better` 1 when more is better, -1 when less is, neither gets no colour; `replay` stats are null without a parsed replay */
-  type Stat = { label: string; of: (r: MatchRow) => number | null; show: (v: number) => string; better?: 1 | -1; signed?: true; replay?: true; why?: string }
+  type Stat = { label: string; of: (r: MatchRow) => number | null; show: (v: number) => string; better?: 1 | -1; signed?: true; replay?: true }
   const one = (v: number) => v.toFixed(1)
   const whole = (v: number) => Math.round(v).toLocaleString('en-GB')
   const pct = (v: number) => `${Math.round(100 * v)}%`
@@ -201,17 +179,17 @@
     ['Economy', [
       stat('Gold per minute', 'gold_per_min', whole, { better: 1 }),
       stat('Experience per minute', 'xp_per_min', whole, { better: 1 }),
-      stat('Camps stacked', 'camps_stacked', one, { replay: true, why: 'Camps you stacked per match, as the replay counts them.' }),
+      stat('Camps stacked', 'camps_stacked', one, { replay: true }),
     ]],
     ['Laning at 10:00, vs the enemy lane', [
-      stat('Last hits', 'lane_cs_diff', lead(1), { better: 1, signed: true, replay: true, why: 'Last hits of your side in your lane minus those of the enemies in it, at 10:00.' }),
-      stat('Net worth', 'lane_nw_diff', lead(0), { better: 1, signed: true, replay: true, why: 'Net worth of your side in your lane minus that of the enemies in it, at 10:00.' }),
-      stat('Denies', 'lane_dn_diff', lead(1), { better: 1, signed: true, replay: true, why: 'Denies of your side in your lane minus those of the enemies in it, at 10:00.' }),
+      stat('Last hits', 'lane_cs_diff', lead(1), { better: 1, signed: true, replay: true }),
+      stat('Net worth', 'lane_nw_diff', lead(0), { better: 1, signed: true, replay: true }),
+      stat('Denies', 'lane_dn_diff', lead(1), { better: 1, signed: true, replay: true }),
     ]],
     ['Fights', [
-      stat('Kill participation', 'kill_participation', pct, { better: 1, replay: true, why: "Your kills and assists as a share of your team's kills, per match." }),
-      stat('Teamfights taken part in', 'fight_participation', pct, { better: 1, replay: true, why: 'The share of a match’s teamfights (three or more deaths less than 15 seconds apart) in which you dealt or took hero damage or died.' }),
-      stat('Deaths outside teamfights', 'deaths_outside_fights', one, { better: -1, replay: true, why: 'Deaths per match that were not part of a teamfight: mostly getting caught alone.' }),
+      stat('Kill participation', 'kill_participation', pct, { better: 1, replay: true }),
+      stat('Teamfights taken part in', 'fight_participation', pct, { better: 1, replay: true }),
+      stat('Deaths outside teamfights', 'deaths_outside_fights', one, { better: -1, replay: true }),
     ]],
   ] // prettier-ignore
 
@@ -374,7 +352,7 @@
     <dl>
       {#each stats as [label, value, kind]}
         <div>
-          <dt>{label}{#if EXPERIMENTAL.includes(label)}<Experimental what={label} />{/if}{#if EXPLAIN[`${title}: ${label}`]}<About>{EXPLAIN[`${title}: ${label}`]}</About>{/if}</dt>
+          <dt>{label}{#if EXPERIMENTAL.includes(label)}<Experimental what={label} />{/if}</dt>
           <dd class:good={kind === 'signed' && value !== null && value > 0} class:bad={kind === 'signed' && value !== null && value < 0}>{shownStat(value, kind)}</dd>
         </div>
       {/each}
@@ -519,7 +497,7 @@
         <dl class="numbers">
           {#each stats as [stat, d] (stat.label)}
             <div class:rough={d.rough} title={d.title}>
-              <dt>{stat.label}{#if stat.why}<About>{stat.why}</About>{/if}</dt>
+              <dt>{stat.label}</dt>
               <dd class={d.tone}>
                 {d.value}
                 <span class="trend {d.trend?.tone}">{d.trend ? `${d.trend.up ? '▲' : '▼'} ${d.trend.text}` : ''}</span>
