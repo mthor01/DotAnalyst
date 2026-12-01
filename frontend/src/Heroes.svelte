@@ -66,7 +66,7 @@
   let sort = $state<{ key: Key; down: boolean }>({ key: 'games', down: true })
   const sortBy = (key: Key) => (sort = { key, down: sort.key === key ? !sort.down : true })
 
-  const MIN_GAMES = [1, 3, 5]
+  const MIN_GAMES = [1, 5, 10]
   let minGames = $state(1)
   const shown = $derived.by(() => {
     const { key, down } = sort

@@ -34,7 +34,7 @@
   // each side of the hero tables counts only its own games, and sorts on its own
   type Side = 'with' | 'against'
   const SIDES: [Side, string][] = [['with', 'On my team'], ['against', 'Against me']]
-  const MIN_GAMES = [1, 3, 5, 10]
+  const MIN_GAMES = [1, 5, 10, 30]
   let minGames = $state(5)
   type Key = 'games' | 'rate'
   let sorts = $state<Record<Side, { key: Key; down: boolean }>>({ with: { key: 'games', down: true }, against: { key: 'games', down: true } })
