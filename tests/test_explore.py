@@ -141,7 +141,11 @@ def test_tournaments_pick_and_order(session):
 
 
 def test_newcomers_and_missing_region(session):
-    assert explore.newcomers(session) == [2002, 2001] and explore.newcomers(session, n=1) == [2002]
+    assert explore.newcomers(session, NOW) == [2002, 2001] and explore.newcomers(session, NOW, n=1) == [2002]
+    # a miss is asked again after a day while the league has no game: Liquipedia's search lags behind a page's edits
+    assert explore.newcomers(session, NOW + DAY + 1) == [2005, 2002, 2001]
+    session.get(LeagueCatalog, 2005).games = 3  # playing: liquipedia.due takes over
+    assert explore.newcomers(session, NOW + DAY + 1) == [2002, 2001]
     assert 1002 in explore.missing_region(session)
 
 

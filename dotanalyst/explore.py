@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 import httpx
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from . import catalog, liquipedia, lp_structure, steam
@@ -171,6 +171,7 @@ CALENDAR_BACK, CALENDAR_AHEAD = 14, AHEAD_DAYS  # days the calendar shows around
 UPCOMING_HOURS = 24
 SHOWN = 20  # upcoming matches and results at most
 NEWCOMERS = 50  # the newest pro leagues without a game that are looked up on Liquipedia
+MISS_RETRY_HOURS = 24  # a newcomer Liquipedia's search missed is asked again after this
 
 
 def _start(r: LeagueCatalog) -> int | None:
@@ -208,12 +209,14 @@ def followed(session: Session, now: float) -> list[tuple[LeagueCatalog, bool]]:
     return [(r, ended(r, now) or catalog.status(r, now) == "finished") for r in rows.values()]
 
 
-def newcomers(session: Session, n: int = NEWCOMERS) -> list[int]:
-    """The n newest leagues OpenDota lists as premium or professional with no game yet, never asked of Liquipedia:
-    a tournament before its first game, which Explore's Starting soon needs a start date for."""
+def newcomers(session: Session, now: float, n: int = NEWCOMERS) -> list[int]:
+    """The n newest leagues OpenDota lists as premium or professional with no game yet, never asked of Liquipedia or
+    missed over MISS_RETRY_HOURS ago: a tournament before its first game, which Explore's Starting soon needs a start
+    date for. Liquipedia's search lags behind a page's edits, so a new league's miss is asked again daily."""
     query = select(LeagueCatalog.league_id).where(
         LeagueCatalog.tier.in_(("premium", "professional")), or_(LeagueCatalog.games.is_(None), LeagueCatalog.games == 0),
-        LeagueCatalog.lp_checked.is_(None),
+        or_(LeagueCatalog.lp_checked.is_(None),
+            and_(LeagueCatalog.lp_page.is_(None), LeagueCatalog.lp_checked < now - MISS_RETRY_HOURS * 3600)),
     ).order_by(LeagueCatalog.league_id.desc()).limit(n)  # fmt: skip
     return list(session.scalars(query))
 
