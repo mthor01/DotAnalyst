@@ -620,3 +620,18 @@ def test_a_replay_asked_for_from_the_site_waits_for_the_poller_working_on_it():
     with pytest.raises(ReplayError, match="right now"):
         poll.refresh_replay(None, 1001)
     assert poll.WORKING == {1001}  # still the poller's
+
+
+def test_replays_go_profile_by_profile_the_main_profile_first(session, tmp_path, monkeypatch):
+    monkeypatch.setenv("MAIN_ACCOUNT", "1002")
+    session.add_all([Account(account_id=1001), Account(account_id=1002), Account(account_id=1003, active=False)])
+    # 1001's matches are newer, yet the main profile's all come first, a match the two share among them; a match
+    # without a tracked player (a league game) or only an account no longer tracked comes last
+    players = {1: [1001], 2: [1001], 3: [1002], 4: [1002], 5: [], 6: [1001], 7: [1001, 1002], 8: [1003]}
+    ages = {1: 0, 2: 1, 3: 2, 4: 3, 5: 0, 6: 4, 7: 5, 8: 0.5}
+    for match_id, accounts in players.items():
+        add_match(session, match_id, age_days=ages[match_id])
+        session.add_all(MatchPlayer(match_id=match_id, player_slot=i, account_id=a, hero_id=1, items=[]) for i, a in enumerate(accounts))
+    session.commit()
+    shown = poll.queue(session, tmp_path / "nowhere", tmp_path)
+    assert [row["match_id"] for row in shown["queue"]] == [3, 4, 7, 1, 2, 6, 5, 8]

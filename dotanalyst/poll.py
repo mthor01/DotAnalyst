@@ -21,7 +21,7 @@ from .replay import (
     DOWNLOADED, DOWNLOADING, PARSER_URL, ReplayError, download_and_parse, fetch_replay, mark_tried, opendota_match, parse_dem,
     max_age_days, replay_complete, settle, steam_salts,
 )  # fmt: skip
-from .steam import call, store_match, sync, sync_leagues
+from .steam import call, profile_order, store_match, sync, sync_leagues
 
 log = logging.getLogger("uvicorn.error")  # the logger uvicorn already prints
 REPLAY_DIR = Path(r"C:\Program Files (x86)\Steam\steamapps\common\dota 2 beta\game\dota\replays")
@@ -98,13 +98,23 @@ def wanted(now: float):
 
 
 def due(now: float, retry_seconds: int):
-    """Wanted matches whose try is due: never tried first, so a new match is not stuck behind retries; each group
-    newest first."""
+    """Wanted matches whose try is due, profile by profile in profile_order (the main profile's first; a match two
+    profiles share goes with the first), then the matches of no tracked profile (league and usual games). Within each:
+    never tried first, so a new match is not stuck behind retries, then newest first."""
+    rank = (
+        select(Account.account_id, func.row_number().over(order_by=profile_order()).label("rank"))
+        .where(Account.active).subquery()
+    )  # fmt: skip
+    best = (
+        select(MatchPlayer.match_id, func.min(rank.c.rank).label("rank"))
+        .join(rank, rank.c.account_id == MatchPlayer.account_id).group_by(MatchPlayer.match_id).subquery()
+    )  # fmt: skip
     return (
         select(Match.match_id, Match.cluster)
+        .outerjoin(best, best.c.match_id == Match.match_id)
         # a match already tried is followed up whatever its age, so it cannot stay pending for ever
         .where(wanted(now), or_(Match.replay_tried_at.is_(None), Match.replay_tried_at < now - retry_seconds))
-        .order_by(Match.replay_tried_at.is_not(None), Match.start_time.desc())
+        .order_by(best.c.rank.is_(None), best.c.rank, Match.replay_tried_at.is_not(None), Match.start_time.desc())
     )
 
 
@@ -518,8 +528,9 @@ def queue(session: Session, replay_dir: Path | None, data: Path = DATA, now: flo
     def next_try(m: Match) -> float:
         return now if m.replay_tried_at is None else max(now, m.replay_tried_at + RETRY_SECONDS)
 
-    # due first, in the poller's order (never tried, then newest); the rest by when they are due
-    waiting = sorted(waiting, key=lambda m: (next_try(m), m.replay_tried_at is not None, -m.start_time))
+    # due first, in the poller's own order (due); the rest by when they are due
+    order = {match_id: i for i, (match_id, _) in enumerate(session.execute(due(now, RETRY_SECONDS)))}
+    waiting = sorted(waiting, key=lambda m: (m.match_id not in order, order.get(m.match_id, 0), next_try(m), -m.start_time))
     states = dict(session.execute(select(Match.replay_state, func.count()).group_by(Match.replay_state)).all())
     try:
         httpx.get(PARSER_URL, timeout=1)  # any answer will do: it shows the parser is up

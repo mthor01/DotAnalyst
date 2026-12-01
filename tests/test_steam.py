@@ -396,3 +396,13 @@ def test_team_logo_is_asked_for_once_and_kept(tmp_path):
     assert steam.team_logo(client, KEY, 2, tmp_path) is None
     assert steam.team_logo(client, "", 3, tmp_path) is None  # no key, no question
     assert asked == ["10857040730413048903", "1", "2", "2"]
+
+
+def test_sync_asks_for_the_main_profile_first_then_the_others_by_id(session, monkeypatch):
+    session.add_all([Account(account_id=1001), Account(account_id=1002)])
+    session.commit()
+    monkeypatch.setenv("MAIN_ACCOUNT", "1002")
+    fake = FakeSteam(history_exposed=False)  # one history request per account
+    steam.sync(session, fake.client, KEY)
+    asked = [r.url.params["account_id"] for r in fake.requests if r.url.path.endswith("GetMatchHistory/V001/")]
+    assert asked == ["1002", "1001", str(ME)]

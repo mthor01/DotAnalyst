@@ -9,6 +9,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import settings
 from .db import DATA, Ability, Account, Hero, Item, League, LeagueMatch, Match, MatchPlayer, PlayerName, Recipe
 
 BASE = "https://api.steampowered.com"
@@ -111,8 +112,16 @@ def store_match(session: Session, m: dict) -> None:
     session.add_all([match, *players])
 
 
+def profile_order() -> tuple:
+    """The order the profiles' new matches and replays are fetched in: the main profile (Settings) first, then the
+    others by id, one profile after the other. Nothing records when a profile was added: its id is the table's rowid."""
+    main = settings.text("main_account")
+    return Account.account_id != (int(main) if main else -1), Account.account_id
+
+
 def sync(session: Session, client: httpx.Client, key: str, newest_only: bool = False) -> dict[int, int | None]:
-    """Store new matches of every active account. Returns new matches per account, None if not exposed.
+    """Store new matches of every active account, in profile_order. Returns new matches per account, None if not
+    exposed.
 
     newest_only reads an account's history only down to a page that is all stored (1 request instead of 5 when
     nothing is new); a full read also finds what an interrupted sync left out further down.
@@ -120,7 +129,7 @@ def sync(session: Session, client: httpx.Client, key: str, newest_only: bool = F
     store_avatars(session, client, key)
     known = set(session.scalars(select(Match.match_id))) if newest_only else frozenset()
     result: dict[int, int | None] = {}
-    for account in session.scalars(select(Account).where(Account.active)).all():
+    for account in session.scalars(select(Account).where(Account.active).order_by(*profile_order())).all():
         history = match_history(client, key, account.account_id, known)
         account.history_exposed = history is not None
         session.commit()
