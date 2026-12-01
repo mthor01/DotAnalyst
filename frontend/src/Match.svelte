@@ -289,43 +289,34 @@
   const laneRank = (p: MatchPlayer) => (LANE_ORDER.indexOf(laneOf.get(p.player_slot) ?? '') + 9) % 9 // no lane sorts last
   const byLane = (team: MatchPlayer[]) => [...team].sort((a, b) => laneRank(a) - laneRank(b))
 
-  // ---- purchases on a timeline, without what is bought over and over
+  // ---- builds: what is bought over and over is never listed
   const UNLISTED = new Set([
     'tango', 'tango_single', 'clarity', 'flask', 'enchanted_mango', 'famango', 'faerie_fire', 'tpscroll',
     'ward_observer', 'ward_sentry', 'ward_dispenser', 'smoke_of_deceit', 'dust', 'blood_grenade', 'tome_of_knowledge',
   ]) // prettier-ignore
   const itemName = (item: string) => item.replaceAll('_', ' ')
-  // seconds; a part that went into a bigger item this soon after it was bought is not shown. The starting items are
-  // always shown
+  // seconds; a part that went into a bigger item this soon after it was bought is not shown
   const BUILT_SOON = 60
-  const ICON = 29 // px one item takes on the timeline, gap included
-  const ROW = 23
-  let trackWidth = $state(0)
-  const span = $derived(Math.max(match?.duration ?? 0, ...(match?.purchases ?? []).map((b) => b.time), 1))
-  const timeX = (seconds: number) => (seconds / span) * Math.max(trackWidth - ICON, 0)
-  const ticks = $derived(Array.from({ length: Math.floor(span / 600) + 1 }, (_, i) => i * 600))
-  /** A player's build: what was bought before the horn, and everything after placed by time. Items bought too close
-   *  together to sit side by side move down a row. */
-  function timeline(slot: number) {
-    const build = match!.purchases.filter(
+  const EARLY = 10 // skill points in a hero's summary
+  /** A player's purchases worth listing, in the order they were bought, the starting items (before 0:00) first */
+  const bought = (slot: number) =>
+    match!.purchases.filter(
       (b) =>
         b.player_slot === slot &&
         !UNLISTED.has(b.item) &&
         !b.item.startsWith('recipe') &&
         !(b.time >= 0 && b.built_at !== null && b.built_at - b.time <= BUILT_SOON),
     )
-    const rowEnds: number[] = []
-    const placed = build
-      .filter((b) => b.time >= 0)
-      .map((b) => {
-        const x = timeX(b.time)
-        let row = rowEnds.findIndex((end) => end <= x)
-        if (row < 0) row = rowEnds.length
-        rowEnds[row] = x + ICON
-        return { ...b, x, row }
-      })
-    return { start: build.filter((b) => b.time < 0), placed, rows: Math.max(1, rowEnds.length) }
+  /** The six slots at the end, then the neutral item, each with when it was last bought; no time for one never bought
+   *  (a neutral item, one picked up or given) */
+  function inventory(p: MatchPlayer) {
+    return p.items.map((id, slot) => {
+      const name = constants.items[id]
+      const times = name ? match!.purchases.filter((b) => b.player_slot === p.player_slot && b.item === name) : []
+      return { name, neutral: slot === 6, time: times.length ? times[times.length - 1].time : undefined }
+    })
   }
+  let unfolded = $state<number[]>([]) // the player slots whose whole build shows
 
   // ---- skill points: abilities as icons in the order they were levelled, talents as text
   const isTalent = (ability: string) => ability.startsWith('special_bonus_') && ability !== ATTRIBUTES
@@ -443,6 +434,13 @@
   const REPLAY = 20 // seconds shown before a death
   let watching = $state.raw<Death | null>(null)
 </script>
+
+{#snippet skill(u: MatchDetail['ability_upgrades'][number])}
+  <span title="{abilityName(u.ability)}, level {u.level}, at {clock(u.time)}">
+    <img src={abilityIcon(u.ability)} alt="{abilityName(u.ability)} {u.level}" width="26" height="26" loading="lazy" />
+    {u.hero_level ?? ''}
+  </span>
+{/snippet}
 
 {#snippet side(team: MatchPlayer[], won: boolean)}
   <div class="side" class:lost={!won}>
@@ -766,84 +764,69 @@
     </div>
 
   {:else if shown === 'builds'}
-    <h2 data-block="match.builds.items">Item timeline</h2>
-    <p class="muted" data-block="match.builds.items">Items at the time they were bought.<About>Each item sits at the time it was bought; hover one for its name and time. A part that went into a bigger item within a minute is left out, so only the finished item shows. Consumables, wards and recipes are left out too.</About></p>
-    <div class="card timeline" data-block="match.builds.items" style:--step="{Math.max(timeX(300), 1)}px">
-      <span></span>
-      <span class="head">Before 0:00</span>
-      <span class="head axis" bind:clientWidth={trackWidth}>
-        {#each ticks as t}<span style:left="{timeX(t)}px">{clock(t)}</span>{/each}
-      </span>
+    <h2 data-block="match.builds.items">Builds</h2>
+    <p class="muted" data-block="match.builds.items">Each hero's items at the end, with when they were bought, its first {EARLY} skill points and its talents. Unfold a hero for its whole build.<About>The summary shows the six item slots and the neutral item at the end of the match, each with the time it was last bought (none for a neutral item or one never bought), the first {EARLY} skill points with the hero's level under each, and the talents taken. Unfolded: every item in the order it was bought (consumables, wards, recipes and parts built into a bigger item within a minute left out), every skill point, and the talent tree.</About></p>
+    <ol class="card builds" data-block="match.builds.items">
       {#each players as p (p.player_slot)}
-        {@const line = timeline(p.player_slot)}
-        <span class="owner {teamOf(p.player_slot)}"><Hero id={p.hero_id} /></span>
-        <span class="start">
-          {#each line.start as b}
-            <img src={itemIconByName(b.item)} alt={itemName(b.item)} title="{itemName(b.item)} at {clock(b.time)}" width="27" height="20" loading="lazy" />
-          {/each}
-        </span>
-        <span class="track" style:min-height="{line.rows * ROW}px">
-          {#each line.placed as b}
-            <img
-              src={itemIconByName(b.item)}
-              alt="{itemName(b.item)} at {clock(b.time)}"
-              title="{itemName(b.item)} at {clock(b.time)}"
-              style:left="{b.x}px"
-              style:top="{b.row * ROW}px"
-              width="27"
-              height="20"
-              loading="lazy"
-            />
-          {/each}
-        </span>
-      {/each}
-    </div>
-
-    <h2 data-block="match.builds.skills">Skills and talents</h2>
-    <p class="muted" data-block="match.builds.skills">Skill points in the order they were spent.<About>Every skill point in the order it was spent, with the hero's level under it; hover one for the ability, its level and the time. Talents are listed apart, each with the level it was taken at.</About></p>
-    <div class="card" data-block="match.builds.skills">
-      <table>
-        <thead>
-          <tr><th>Hero</th><th>Skills</th><th>Talents</th></tr>
-        </thead>
-        <tbody>
-          {#each players as p (p.player_slot)}
-            {@const points = skillPoints(p.player_slot)}
-            {@const tree = talentTree(p.player_slot)}
-            <tr class={teamOf(p.player_slot)}>
-              <td><Hero id={p.hero_id} /></td>
-              <td>
-                <span class="skills">
-                  {#each points.filter((u) => !isTalent(u.ability)) as u}
-                    <span title="{abilityName(u.ability)}, level {u.level}, at {clock(u.time)}">
-                      <img src={abilityIcon(u.ability)} alt="{abilityName(u.ability)} {u.level}" width="26" height="26" loading="lazy" />
-                      {u.hero_level ?? ''}
-                    </span>
-                  {/each}
+        {@const points = skillPoints(p.player_slot)}
+        {@const skills = points.filter((u) => !isTalent(u.ability))}
+        {@const open = unfolded.includes(p.player_slot)}
+        <li class={teamOf(p.player_slot)}>
+          <div class="summary">
+            <button
+              class="unfold"
+              aria-expanded={open}
+              aria-label="{open ? 'Fold' : 'Unfold'} the build of {heroName(p.hero_id)}"
+              onclick={() => (unfolded = open ? unfolded.filter((s) => s !== p.player_slot) : [...unfolded, p.player_slot])}>{open ? '▾' : '▸'}</button>
+            <span class="who"><Hero id={p.hero_id} /><span>{p.name ?? 'Unknown player'}</span></span>
+            <span class="items end" role="group" aria-label="Items at the end">
+              {#each inventory(p) as it}
+                <span class="item" class:neutral={it.neutral}>
+                  {#if it.name}
+                    <img src={itemIconByName(it.name)} alt={itemName(it.name)} title="{itemName(it.name)}{it.time === undefined ? '' : `, bought at ${clock(it.time)}`}" width="34" height="25" loading="lazy" />
+                  {:else}<span class="slot"></span>{/if}
+                  <small>{it.time === undefined ? '' : clock(it.time)}</small>
                 </span>
-              </td>
-              <td class="talents">
-                {#if tree}
-                  <!-- as the game draws it: level 25 on top, the taken talents bright, the others grey -->
-                  <div class="tree">
-                    {#each tree as tier}
-                      {#each [tier.left, tier.right] as t, k}
-                        <span class="talent" class:left={k === 0} class:taken={t.taken} title={t.taken ? `Taken at level ${t.taken.hero_level ?? '?'}, ${clock(t.taken.time)}` : 'Not taken'}>{abilityName(t.ability)}</span>
-                        {#if k === 0}<span class="tier" class:taken={tier.left.taken || tier.right.taken}>{tier.level}</span>{/if}
-                      {/each}
+              {/each}
+            </span>
+            <span class="skills" role="group" aria-label="First skill points">{#each skills.slice(0, EARLY) as u}{@render skill(u)}{/each}</span>
+            <span class="talents" role="group" aria-label="Talents taken">
+              {#each points.filter((u) => isTalent(u.ability)) as u}
+                <span title="at {clock(u.time)}"><b>{u.hero_level ?? '–'}</b> {abilityName(u.ability)}</span>
+              {/each}
+            </span>
+          </div>
+          {#if open}
+            {@const tree = talentTree(p.player_slot)}
+            <div class="whole">
+              <h3>Items in the order they were bought</h3>
+              <span class="items">
+                {#each bought(p.player_slot) as b}
+                  <span class="item">
+                    <img src={itemIconByName(b.item)} alt="{itemName(b.item)} at {clock(b.time)}" title="{itemName(b.item)} at {clock(b.time)}" width="34" height="25" loading="lazy" />
+                    <small>{clock(b.time)}</small>
+                  </span>
+                {/each}
+              </span>
+              <h3>Every skill point</h3>
+              <span class="skills">{#each skills as u}{@render skill(u)}{/each}</span>
+              {#if tree}
+                <h3>Talent tree</h3>
+                <!-- as the game draws it: level 25 on top, the taken talents bright, the others grey -->
+                <div class="tree">
+                  {#each tree as tier}
+                    {#each [tier.left, tier.right] as t, k}
+                      <span class="talent" class:left={k === 0} class:taken={t.taken} title={t.taken ? `Taken at level ${t.taken.hero_level ?? '?'}, ${clock(t.taken.time)}` : 'Not taken'}>{abilityName(t.ability)}</span>
+                      {#if k === 0}<span class="tier" class:taken={tier.left.taken || tier.right.taken}>{tier.level}</span>{/if}
                     {/each}
-                  </div>
-                {:else}
-                  {#each points.filter((u) => isTalent(u.ability)) as u}
-                    <span title="at {clock(u.time)}"><b>{u.hero_level ?? '–'}</b> {abilityName(u.ability)}</span>
                   {/each}
-                {/if}
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
+                </div>
+              {/if}
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ol>
 
   {:else if shown === 'map'}
     <h2>Wards and deaths</h2>
@@ -1334,62 +1317,101 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .timeline {
-    display: grid;
-    grid-template-columns: max-content max-content 1fr;
-    align-items: center;
-    padding: 6px 14px 10px;
+  /* Builds: a row per hero, its summary in columns that line up from row to row */
+  .builds {
+    list-style: none;
+    margin: 0;
+    padding: 4px 14px;
   }
-  .timeline > * {
-    padding: 6px 12px 6px 0;
+  .builds > li {
+    padding: 10px 0 10px 12px;
     border-bottom: 1px solid var(--grid);
-    align-self: stretch;
   }
-  .head {
-    color: var(--muted);
-    font-size: 13px;
-    font-weight: 600;
-    font-stretch: var(--narrow);
+  .builds > li:last-child {
+    border-bottom: 0;
   }
-  .axis {
-    position: relative;
-    padding-right: 0;
-    font-variant-numeric: tabular-nums;
-  }
-  .axis span {
-    position: absolute;
-  }
-  .owner {
-    display: flex;
-    align-items: center;
-    padding-left: 10px;
-  }
-  .owner.radiant {
+  .builds > li.radiant {
     box-shadow: inset 3px 0 0 var(--radiant);
   }
-  .owner.dire {
+  .builds > li.dire {
     box-shadow: inset 3px 0 0 var(--dire);
   }
-  .start {
+  .summary {
     display: flex;
     flex-wrap: wrap;
-    align-content: center;
-    gap: 3px 2px;
-    max-width: 90px;
+    align-items: center;
+    gap: 10px 20px;
   }
-  /* a faint line every five minutes */
-  .track {
-    position: relative;
-    box-sizing: content-box;
-    padding-right: 0;
-    background-image: repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px var(--step));
+  .unfold {
+    font: inherit;
+    color: var(--muted);
+    background: none;
+    border: 0;
+    padding: 4px;
+    cursor: pointer;
   }
-  .track img {
-    position: absolute;
-    margin-top: 6px;
+  .who {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 170px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
-  .timeline img {
+  .items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 3px;
+  }
+  .items.end {
+    width: calc(7 * 37px + 8px);
+  }
+  /* an item, and under it when it was bought */
+  .item {
+    display: grid;
+    justify-items: center;
+    width: 34px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+  }
+  .item img {
     border-radius: 2px;
+  }
+  .item.neutral {
+    margin-left: 8px;
+  }
+  .item.neutral img,
+  .item.neutral .slot {
+    width: 25px;
+    border-radius: 50%;
+  }
+  .item .slot {
+    width: 34px;
+    height: 25px;
+    border-radius: 2px;
+    background: var(--page);
+  }
+  .item small {
+    min-height: 1.3em;
+  }
+  .summary .skills {
+    width: calc(10 * 29px);
+  }
+  .summary .talents {
+    flex: 1;
+    min-width: 180px;
+    font-size: 13px;
+  }
+  .whole {
+    padding: 4px 0 4px 34px;
+  }
+  .whole h3 {
+    margin: 14px 0 8px;
+    font-size: 14px;
+    color: var(--text-2);
   }
 
   /* one skill point: the ability, and under it the hero's level */
