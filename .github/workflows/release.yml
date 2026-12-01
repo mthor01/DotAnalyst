@@ -1,7 +1,8 @@
 # Publishes a new DotAnalyst-Setup.exe; the last release's notes record the parser and app commits it was built from.
 # On every push to main that changes more than docs. Every hour: when odota/parser (which OpenDota updates for
 # each Dota patch) has a new commit. Run by hand (Actions -> Release -> Run workflow): when either has one.
-# Versions count up from 0.1.0 by one per release. The notes list the subjects of the commits since the last
+# Versions count up from 0.1.0 by one per release; a higher version in pyproject.toml is taken instead (0.2.0 starts
+# a new minor line, and the releases after it count up from there). The notes list the subjects of the commits since the last
 # release; the first release gets .github/release-intro.md instead. The installed program looks for a newer
 # release at every start and installs it when its window is closed (dotanalyst/update.py).
 name: Release
@@ -42,7 +43,9 @@ jobs:
           $app = $env:GITHUB_EVENT_NAME -eq "schedule" -or $last -like "*app $env:GITHUB_SHA*"  # schedule: parser only
           $new = -not ($last -like "*parser $parser*" -and $app)
           $v = if ($release) { $release.tagName.TrimStart("v").Split(".") } else { "0", "1", "-1" }
-          $version = "$($v[0]).$($v[1]).$([int]$v[2] + 1)"
+          $next = [version]"$($v[0]).$($v[1]).$([int]$v[2] + 1)"
+          $wanted = [version](Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $version = if ($wanted -gt $next) { "$wanted" } else { "$next" }
           Write-Host "parser $parser, app $env:GITHUB_SHA, new: $new, version: $version"
           "new=$($new.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "previous=$([regex]::Match($last, '(?m)^app ([0-9a-f]{40})').Groups[1].Value)" >> $env:GITHUB_OUTPUT
