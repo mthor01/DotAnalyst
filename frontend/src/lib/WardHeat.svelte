@@ -21,8 +21,7 @@
     share?: number
     moved?: { x: number; y: number; size: number } | null
     chosen?: string[]
-    /** Only the map with its counts, or only the controls: headed blocks for a .filterbox (app.css), with a Reset view
-     *  for the shared zoom; the page then explains the map itself */
+    /** Only the map with its counts, or only the controls: headed blocks for a .filterbox (app.css); the page then explains the map itself */
     only?: 'map' | 'controls'
     /** false when the page shows the ward counts itself */
     counts?: boolean
@@ -147,7 +146,7 @@
   <button class="action" onclick={() => (periods = PERIODS.map(() => !every))}>{every ? 'All off' : 'All on'}</button>
 {/snippet}
 
-<MiniMap bind:moved bind:chosen {only} reset={false} titles={[...(byGame ? ['Games'] : []), 'Result', 'Side', 'Wards']} label="{label}: {count('obs')} observers and {count('sen')} sentries" toggles={[RESULTS, ...TOGGLES]} layers={byGame ? [GAMES] : []}>
+<MiniMap bind:moved bind:chosen {only} titles={[...(byGame ? ['Games'] : []), 'Result', 'Side', 'Wards']} label="{label}: {count('obs')} observers and {count('sen')} sentries" toggles={[RESULTS, ...TOGGLES]} layers={byGame ? [GAMES] : []}>
   {#snippet children(_, on)}
     {@const of = tally(on)}
     {@const shown = common(shownOf(on), of)}
@@ -177,8 +176,6 @@
     <h3><label for="{id}-share">Quantity filter</label></h3>
     <p class="share boxed"><input id="{id}-share" type="range" min="0" max="50" step="1" bind:value={share} /><b>{share ? `${share}%` : 'Every spot'}</b><About>{SHARE_RULE}</About></p>
   </div>
-  <!-- the map is shown whole at first, so any move is one to undo -->
-  <button class="action" disabled={!moved || moved.size >= 127} onclick={() => (moved = null)}>Reset view</button>
 {:else if only !== 'map'}
 <p class="timeline">{@render timeline()}{@render all()}</p>
 <p class="share">

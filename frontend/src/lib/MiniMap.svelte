@@ -74,8 +74,6 @@
     toggles?: Record<string, string>[]
     /** More controls, in the row of the dropdowns */
     controls?: Snippet
-    /** Whether a button takes the picture back to `view` after the reader moved it */
-    reset?: boolean
     /** Gets the width of the picture in map cells, to size its marks by so that they stay as large on the screen
      *  when the reader zooms, and which layers are shown. */
     children?: Snippet<[number, Record<string, boolean>]>
@@ -89,7 +87,7 @@
     titles?: string[]
   }
   let {
-    label, view = WHOLE, fallen, at = Infinity, layers = [], toggles = [], controls, reset = true, children, only, titles = [],
+    label, view = WHOLE, fallen, at = Infinity, layers = [], toggles = [], controls, children, only, titles = [],
     moved = $bindable(null), chosen = $bindable([]),
   }: Props = $props() // prettier-ignore
 
@@ -170,15 +168,13 @@
     {#each groups as group, i}
       <div><h3>{titles[i]}</h3>{@render pick(group, i)}</div>
     {/each}
-  {:else if only !== 'map'}
+  {:else if only !== 'map' && (controls || groups.length)}
+  <!-- no Reset view: scrolling all the way out shows the whole map again -->
   <p>
     <span class="controls">
       {@render controls?.()}
       {#each groups as group, i}{@render pick(group, i)}{/each}
     </span>
-    {#if reset}
-      <button class="action" disabled={!moved || box(moved) === given} onclick={() => (moved = null)}>Reset view</button>
-    {/if}
   </p>
   {/if}
   {#if only !== 'controls'}
@@ -252,10 +248,6 @@
     height: 9px;
     margin-right: 6px;
     border-radius: 50%;
-  }
-  p button:disabled {
-    color: var(--muted);
-    cursor: default;
   }
   svg {
     display: block;
