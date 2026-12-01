@@ -163,10 +163,32 @@
     ]],
   ] as const) // prettier-ignore
 
+  /** The "?" beside a stat of the Laning and Warding lists that needs more than its name, by `list title: label` */
+  const PER_MATCH = 'per match, averaged over the selected matches with a parsed replay'
+  const EXPLAIN: Record<string, string> = {
+    'Observers: Placed': `Observer wards you placed ${PER_MATCH}.`,
+    'Observers: Uptime': 'How long your observers stood on average, until they expired or the enemy destroyed them. One still standing when the game ended is left out.',
+    'Observers: Dewarded by the enemy': 'The share of all the observers you placed in the selected matches that the enemy destroyed.',
+    'Sentries: Placed': `Sentry wards you placed ${PER_MATCH}.`,
+    'Sentries: Dewarded by the enemy': 'The share of all the sentries you placed in the selected matches that the enemy destroyed.',
+    'Enemy wards destroyed: Observers': `Enemy observers you destroyed ${PER_MATCH}.`,
+    'Enemy wards destroyed: Sentries': `Enemy sentries you destroyed ${PER_MATCH}.`,
+    'Farm: Camps pulled': 'Camps you pulled into your lane creeps before 10:00, per match. The replay has no record of a pull: it is worked out from lane creeps and neutral creeps killing each other.',
+    'Fights: Kills': 'Your kills before 10:00, per match.',
+    'Fights: Deaths': 'Your deaths before 10:00, per match.',
+    'Fights: Damage dealt': 'What your hero dealt to enemy heroes in the first 10 minutes, per match.',
+    'Fights: Damage taken': 'What your hero took from enemy heroes in the first 10 minutes, per match.',
+    'Your lane vs the enemy lane: Net worth lead': 'Net worth of your side in your lane minus that of the enemies in it, at 10:00. Above +500 counts as a won lane, below −500 as a lost one.',
+    'Your lane vs the enemy lane: Last-hit lead': 'Last hits of your side in your lane minus those of the enemies in it, at 10:00.',
+    'Your lane vs the enemy lane: Deny lead': 'Denies of your side in your lane minus those of the enemies in it, at 10:00.',
+    "Your lane vs the enemy lane: Your lane's damage": 'What you and your lane partners dealt to enemy heroes by 10:00, per match.',
+    "Your lane vs the enemy lane: Enemy lane's damage": 'What the enemies in your lane dealt to your side by 10:00, per match.',
+  }
+
   // ---- averages at the bottom of the Overview, in sections, each with its spread and its trend
   const FEW = 10 // a stat over fewer matches than this is dimmed as rough, and gets no trend
   /** `better` 1 when more is better, -1 when less is, neither gets no colour; `replay` stats are null without a parsed replay */
-  type Stat = { label: string; of: (r: MatchRow) => number | null; show: (v: number) => string; better?: 1 | -1; signed?: true; replay?: true }
+  type Stat = { label: string; of: (r: MatchRow) => number | null; show: (v: number) => string; better?: 1 | -1; signed?: true; replay?: true; why?: string }
   const one = (v: number) => v.toFixed(1)
   const whole = (v: number) => Math.round(v).toLocaleString('en-GB')
   const pct = (v: number) => `${Math.round(100 * v)}%`
@@ -179,17 +201,17 @@
     ['Economy', [
       stat('Gold per minute', 'gold_per_min', whole, { better: 1 }),
       stat('Experience per minute', 'xp_per_min', whole, { better: 1 }),
-      stat('Camps stacked', 'camps_stacked', one, { replay: true }),
+      stat('Camps stacked', 'camps_stacked', one, { replay: true, why: 'Camps you stacked per match, as the replay counts them.' }),
     ]],
     ['Laning at 10:00, vs the enemy lane', [
-      stat('Last hits', 'lane_cs_diff', lead(1), { better: 1, signed: true, replay: true }),
-      stat('Net worth', 'lane_nw_diff', lead(0), { better: 1, signed: true, replay: true }),
-      stat('Denies', 'lane_dn_diff', lead(1), { better: 1, signed: true, replay: true }),
+      stat('Last hits', 'lane_cs_diff', lead(1), { better: 1, signed: true, replay: true, why: 'Last hits of your side in your lane minus those of the enemies in it, at 10:00.' }),
+      stat('Net worth', 'lane_nw_diff', lead(0), { better: 1, signed: true, replay: true, why: 'Net worth of your side in your lane minus that of the enemies in it, at 10:00.' }),
+      stat('Denies', 'lane_dn_diff', lead(1), { better: 1, signed: true, replay: true, why: 'Denies of your side in your lane minus those of the enemies in it, at 10:00.' }),
     ]],
     ['Fights', [
-      stat('Kill participation', 'kill_participation', pct, { better: 1, replay: true }),
-      stat('Teamfights taken part in', 'fight_participation', pct, { better: 1, replay: true }),
-      stat('Deaths outside teamfights', 'deaths_outside_fights', one, { better: -1, replay: true }),
+      stat('Kill participation', 'kill_participation', pct, { better: 1, replay: true, why: "Your kills and assists as a share of your team's kills, per match." }),
+      stat('Teamfights taken part in', 'fight_participation', pct, { better: 1, replay: true, why: 'The share of a match’s teamfights (three or more deaths less than 15 seconds apart) in which you dealt or took hero damage or died.' }),
+      stat('Deaths outside teamfights', 'deaths_outside_fights', one, { better: -1, replay: true, why: 'Deaths per match that were not part of a teamfight: mostly getting caught alone.' }),
     ]],
   ] // prettier-ignore
 
@@ -352,7 +374,7 @@
     <dl>
       {#each stats as [label, value, kind]}
         <div>
-          <dt>{label}{#if EXPERIMENTAL.includes(label)}<Experimental what={label} />{/if}</dt>
+          <dt>{label}{#if EXPERIMENTAL.includes(label)}<Experimental what={label} />{/if}{#if EXPLAIN[`${title}: ${label}`]}<About>{EXPLAIN[`${title}: ${label}`]}</About>{/if}</dt>
           <dd class:good={kind === 'signed' && value !== null && value > 0} class:bad={kind === 'signed' && value !== null && value < 0}>{shownStat(value, kind)}</dd>
         </div>
       {/each}
@@ -497,7 +519,7 @@
         <dl class="numbers">
           {#each stats as [stat, d] (stat.label)}
             <div class:rough={d.rough} title={d.title}>
-              <dt>{stat.label}</dt>
+              <dt>{stat.label}{#if stat.why}<About>{stat.why}</About>{/if}</dt>
               <dd class={d.tone}>
                 {d.value}
                 <span class="trend {d.trend?.tone}">{d.trend ? `${d.trend.up ? '▲' : '▼'} ${d.trend.text}` : ''}</span>
@@ -510,7 +532,7 @@
   </div>
 
   {:else if shown === 'laning'}
-  <p class="muted laning">All numbers are your averages at 10:00 over the {laneMatches} filtered matches with a parsed replay.<About>Averages over the {laneMatches} of these {laneGames.length} matches that have a parsed replay and lasted 10 minutes. Your lane is you and the allies who laned with you, the enemy lane the heroes you laned against; in the mid lane that is usually one hero each. Damage counts only hits on heroes, after armour and resistances, as the replay's combat log records it. The best and worst lanes are the {LANES} of these matches with the biggest and the smallest net worth lead at 10:00, each with every hero of both lanes, yours first; click a row to unfold the match, or its date to open it. The Hero filter in the panel narrows all of it to one hero.</About></p>
+  <p class="muted laning">All numbers are your averages at 10:00 over the {laneMatches} filtered matches with a parsed replay.<About>Averages over the {laneMatches} of these {laneGames.length} matches that have a parsed replay and lasted 10 minutes. Your lane is you and the allies who laned with you, the enemy lane the heroes you laned against; in the mid lane that is usually one hero each. Damage counts only hits on heroes, after armour and resistances, as the replay's combat log records it. The best and worst lanes are the {LANES} of these matches with the biggest and the smallest net worth lead at 10:00, each with every hero of both lanes, yours first; click a row to unfold the match, or Open match to open it. The Hero filter in the panel narrows all of it to one hero.</About></p>
   <!-- your own lane phase and what it meant for the game: one card, three columns of equal width; the lane record
        (as on the Overview) and what each lane result meant for the game on the left, farm and fights beside them -->
   <section class="card lists" data-block="profile.laning.lane">
@@ -1058,22 +1080,36 @@
   /* both tables share their column widths, so Best and Worst line up */
   .lanes {
     table-layout: fixed;
-    min-width: 1060px; /* narrower, the card scrolls instead of portraits spilling over the next column */
+    min-width: 1040px; /* narrower, the card scrolls instead of portraits spilling over the next column */
+  }
+  /* the widths are of the content: each cell adds 16px of padding */
+  .lanes > * > tr > :is(th, td) {
+    padding-left: 8px;
+    padding-right: 8px;
   }
   .lanes th:nth-child(1) {
-    width: 36px;
+    width: 20px;
   }
-  .lanes th:nth-child(2),
-  .lanes th:nth-child(6),
-  .lanes th:nth-child(7) {
-    width: 100px;
+  .lanes th:nth-child(2) {
+    width: 84px;
+  }
+  .lanes th:nth-child(3),
+  .lanes th:nth-child(4) {
+    width: 210px; /* three portraits each */
   }
   .lanes th:nth-child(5) {
     width: 70px;
   }
+  .lanes th:nth-child(6),
+  .lanes th:nth-child(7) {
+    width: 80px;
+  }
   .lanes th:nth-child(8) {
     width: 50px;
-  } /* the two hero columns share the rest: three portraits each */
+  }
+  .lanes th:nth-child(9) {
+    width: 92px;
+  }
   .lanes .more > td {
     padding: 12px 12px 18px;
     background: var(--page);
