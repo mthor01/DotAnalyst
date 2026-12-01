@@ -276,6 +276,24 @@ def test_the_tournament_list_is_kept(tmp_path):
     assert liquipedia.fetch_list(client, tmp_path, NOW + 5 * 3600) == 0 and len(asked) == 2  # read under 6 hours ago
 
 
+def test_a_league_the_list_names_takes_its_page_when_the_lookup_missed(session, tmp_path):
+    # Liquipedia's search lags behind a page's edits: the lookup of a new league id can miss a page the list names
+    kept = tmp_path / "explore" / "lp_tournaments.json"
+    kept.parent.mkdir()
+    listed = {"page": "Grand Cup/30", "name": "Grand Cup Season 30", "state": "upcoming", "league_id": 1009, "lp_tier": 1,
+              "prize_usd": 100000, "start_date": "2026-12-02", "end_date": "2026-12-13", "location": "Online", "region": "Europe"}  # fmt: skip
+    other = {**listed, "page": "Small Cup/4", "league_id": 1010, "lp_tier": 2}
+    kept.write_text(json.dumps({"read": NOW, "tournaments": [listed, other, {**listed, "page": "No Id/1", "league_id": None}]}))
+    session.add_all([LeagueCatalog(league_id=1009, name="Grand Cup Season 30", lp_checked=NOW),
+                     LeagueCatalog(league_id=1010, name="Small Cup 4", lp_page="Small Cup/4", lp_tier=3, lp_checked=NOW)])  # fmt: skip
+    assert liquipedia.adopt(session, tmp_path, NOW + 60) == 1
+    row = session.get(LeagueCatalog, 1009)
+    assert (row.lp_page, row.lp_tier, row.prize_usd, row.start_date, row.region, row.lp_checked) == \
+        ("Grand Cup/30", 1, 100000, "2026-12-02", "Europe", NOW + 60)  # fmt: skip
+    assert session.get(LeagueCatalog, 1010).lp_tier == 3  # a page found by its lookup is left as it is
+    assert liquipedia.adopt(session, tmp_path / "nothing", NOW) == 0  # no list kept
+
+
 def test_a_failed_tournament_list_keeps_the_old(tmp_path):
     kept = tmp_path / "explore" / "lp_tournaments.json"
     kept.parent.mkdir()

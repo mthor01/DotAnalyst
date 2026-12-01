@@ -165,6 +165,26 @@ def fetch_list(client: httpx.Client, data: Path, now: float) -> int:
     return len(found)
 
 
+def adopt(session: Session, data: Path, now: float) -> int:
+    """The kept list's page and infobox for each league it names by id that has no page: its lookup missed, as
+    Liquipedia's search lags behind a page's edits, and a miss of a league without games is not asked again. No
+    request. Returns how many leagues took a page."""
+    try:
+        listed = json.loads((data / "explore" / "lp_tournaments.json").read_text()).get("tournaments", [])
+    except (OSError, ValueError):
+        return 0
+    taken = 0
+    for t in listed:
+        row = session.get(LeagueCatalog, t["league_id"]) if t.get("league_id") else None
+        if row is not None and row.lp_page is None:
+            for name in FIELDS:
+                setattr(row, name, t.get(name))
+            row.lp_page, row.lp_checked = t["page"], int(now)
+            taken += 1
+    session.commit()
+    return taken
+
+
 def _texts(body: dict) -> dict[str, str]:
     found = {}
     for page in body.get("query", {}).get("pages", {}).values():
