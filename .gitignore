@@ -5,4 +5,5 @@ data/
 node_modules/
 *.dem
 frontend/dist/
+Changes.md
 /build/

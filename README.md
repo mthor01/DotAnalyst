@@ -2,7 +2,7 @@
 
 <h1 align="center">DotAnalyst</h1>
 
-<p align="center">A Dota 2 stats site on your own PC, for the players you care about, with the numbers other stat sites don't show.</p>
+<p align="center">A Dota 2 stats site on your own PC, for the players you care about, with the data other stat sites don't show.</p>
 
 <p align="center">
   <a href="https://github.com/mthor01/DotAnalyst/releases/latest"><img src="https://img.shields.io/github/v/release/mthor01/DotAnalyst" alt="release"></a>
@@ -14,7 +14,7 @@
 
 ![A player's profile page: win rate, lanes won, K/D/A, the roles and heroes played, the most played heroes, activity and recent form, with the filter panel on the right](docs/profile.png)
 
-There are plenty of stat sites already, but I often want numbers they don't show. This started with an amateur tournament where I wanted to analyse the opposing teams thoroughly.
+There are plenty of stat sites already, but they are often overbloated with useless information and, most importantly, old information. That is why DotAnalyst focuses only on the recent activity of players, making it easy to quickly evaluate their current strengths and weaknesses. In addition to this, DotAnalyst provides a detailed comparison between you and your friends to clearly show their differences in playstyle and evaluate who is superior in certain aspects like farming and fighting. Finally it provides a detailed overview of esport teams, including their habits during draft and game.
 
 How it works:
 - Match data comes from Valve's Steam Web API.
