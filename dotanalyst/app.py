@@ -102,6 +102,9 @@ def main() -> None:
         sys.stdout = sys.stderr = open("dotanalyst.log", "a", buffering=1, encoding="utf-8")  # a windowed exe has none
         if already_running():
             return
+        from dotanalyst.update import hold_mutex
+
+        hold_mutex()  # until this process ends: an update's setup waits for that
         if "ReplayDir" in settings:  # "" = don't use the Dota client's replays
             from dotanalyst import load_env
 
@@ -136,11 +139,11 @@ def main() -> None:
             print(f"update check failed: {error}")
 
     def updates(version: str) -> None:
-        """Every start, and every 6 hours in the tray, where the app runs for days. A setup is installed when the
-        window closes; in the tray that is right away while the window is hidden, and the setup starts it there again."""
+        """Every start, and every 6 hours while it runs, which can be for days. A setup is installed when the window
+        closes; in the tray that is right away while the window is hidden, and the setup starts it there again."""
         while True:
             check(version)
-            if pending or not in_tray or quitting.wait(6 * 3600):
+            if pending or quitting.wait(6 * 3600):
                 break
         if pending and in_tray and not visible.is_set():
             back_to_tray.set()
@@ -231,8 +234,8 @@ def main() -> None:
         tray_icon[0].Visible = False  # or a dead icon stays in the tray until the mouse passes over it
     server.should_exit = True
     thread.join()
-    if pending:
-        update.install(pending[0], tray=back_to_tray.is_set())
+    if pending and not update.install(pending[0], tray=back_to_tray.is_set()):
+        print("update not installed: Windows is shutting down; the next start installs it")
 
 
 if __name__ == "__main__":

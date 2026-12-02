@@ -40,13 +40,22 @@ WizardImageFile=
 Name: desktopicon; Description: "Create a desktop shortcut"
 Name: startup; Description: "Start DotAnalyst with Windows, in the tray, so it keeps fetching your matches"
 
-[InstallDelete]
-; files a new version no longer has would stay next to the new ones and could be imported instead
-Type: filesandordirs; Name: "{app}\_internal"
-
 [Files]
-Source: "..\build\dist\DotAnalyst\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+; Each version's files have a folder of their own (dotanalyst.spec), written in full before the exe that uses it, and
+; the old folders go only afterwards (CurStepChanged). Cut off at any point (Windows shut down, power out), the setup
+; leaves the old exe with its whole folder, or the new exe with its whole folder: never a broken mix
+Source: "..\build\dist\DotAnalyst\_internal-{#AppVersion}\*"; DestDir: "{app}\_internal-{#AppVersion}"; Flags: recursesubdirs ignoreversion
+Source: "..\build\dist\DotAnalyst\DotAnalyst.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\frontend\public\logo.png"; Flags: dontcopy
+
+[InstallDelete]
+; what a setup cut off halfway left: Inno Setup writes each file under a temporary name, then renames it
+Type: files; Name: "{app}\is-*.tmp"
+
+[UninstallDelete]
+; the folders of older versions that were in use when they were to go, and what a cut-off setup left
+Type: filesandordirs; Name: "{app}\_internal*"
+Type: files; Name: "{app}\is-*.tmp"
 
 [Icons]
 ; the app's taskbar id (app.py), so a pinned or started shortcut and the running window share one button
@@ -253,10 +262,47 @@ begin
   end;
 end;
 
+{ The in-app update starts this setup as the app quits (dotanalyst/update.py): wait until it has ended, which Windows
+  shows by letting go of its mutex, so none of its files is still in use. A user running the setup is asked to close it
+  instead (CloseApplications). }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  I: Integer;
+begin
+  Result := '';
+  if not WizardSilent then
+    Exit;
+  for I := 1 to 60 do begin
+    if not CheckForMutexes('DotAnalystRunning') then
+      Exit;
+    Sleep(500);
+  end;
+  Result := 'DotAnalyst is still running. Close it and run the setup again.';  // nothing was changed
+end;
+
+{ The folders of the versions before this one (and the one-folder layout of 0.2.3 and before): only now that this
+  version is whole. One still in use stays, and the uninstall takes it. }
+procedure RemoveOldVersions;
+var
+  Found: TFindRec;
+begin
+  if not FindFirst(ExpandConstant('{app}\_internal*'), Found) then
+    Exit;
+  try
+    repeat
+      if (Found.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0) and (CompareText(Found.Name, '_internal-{#AppVersion}') <> 0) then
+        DelTree(ExpandConstant('{app}\') + Found.Name, True, True, True);
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep <> ssPostInstall then
     Exit;
+  RemoveOldVersions;
   if not WizardIsTaskSelected('startup') then  // unticked on a reinstall: no longer at login
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'DotAnalyst');
   if WizardSilent then

@@ -9,6 +9,9 @@ from PyInstaller.utils.hooks import collect_submodules
 ROOT = SPECPATH + "\\.."
 # build.ps1 writes build\VERSION; an exe built without it never looks for updates (dotanalyst/update.py)
 VERSION = [(ROOT + "\\build\\VERSION", ".")] if os.path.exists(ROOT + "\\build\\VERSION") else []
+# each version's files in a folder of their own (_internal-0.2.4): the setup writes it in full before it replaces the
+# exe, so an update cut off halfway leaves the old version whole (packaging\dotanalyst.iss)
+CONTENTS = "_internal-" + open(VERSION[0][0]).read().strip() if VERSION else "_internal"
 
 a = Analysis(
     [ROOT + "\\dotanalyst\\app.py"],
@@ -17,6 +20,6 @@ a = Analysis(
     hiddenimports=collect_submodules("uvicorn"),  # uvicorn picks its loop and protocol modules by name
 )
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="DotAnalyst", console=False,
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="DotAnalyst", console=False, contents_directory=CONTENTS,
           icon=ROOT + "\\packaging\\dotanalyst.ico")  # also the window's: pywebview takes it from the exe
 coll = COLLECT(exe, a.binaries, a.datas, name="DotAnalyst")

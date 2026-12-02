@@ -34,7 +34,7 @@ The setup asks for:
 - whether to use the replays the Dota client already downloaded, with the folder it found through Steam, so those cost no download;
 - whether to start DotAnalyst with Windows. It then starts in the tray, and closing the window hides it there; **Quit** in the tray icon's menu ends it.
 
-Uninstalling asks whether to delete the data as well (the default is to keep it); it never touches Dota's replay folder. The program updates itself: at every start (and every 6 hours while it runs in the tray) it looks for a newer release, downloads it in the background and installs it when the window is closed. It cannot ask a second Steam account for replay salts (that needs Node.js), so it takes them from OpenDota.
+Uninstalling asks whether to delete the data as well (the default is to keep it); it never touches Dota's replay folder. The program updates itself: at every start (and every 6 hours while it runs) it looks for a newer release, downloads it in the background and installs it when the window is closed, but not while Windows shuts down. An update cut off halfway leaves the old version working. It cannot ask a second Steam account for replay salts (that needs Node.js), so it takes them from OpenDota.
 
 ## Run from source
 

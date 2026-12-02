@@ -183,7 +183,7 @@
       </select>
     </label>
     <label class="row">
-      <span>Automatic updates<small>Look for a new version at every start and every 6 hours in the tray, and install it when the window closes{s.start_with_windows === null ? '. Only the installed program updates itself' : ''}</small></span>
+      <span>Automatic updates<small>Look for a new version at every start and every 6 hours while it runs, and install it when the window closes (not while Windows shuts down: then at the next start){s.start_with_windows === null ? '. Only the installed program updates itself' : ''}</small></span>
       <input type="checkbox" checked={s.auto_update} onchange={(e) => save({ auto_update: checked(e) })} />
     </label>
     <label class="row">
