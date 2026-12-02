@@ -1,7 +1,10 @@
 # Builds OpenDota's replay parser (github.com/odota/parser) into build\parser: parser.jar, the trimmed Java runtime
 # it needs (runtime\), and COMMIT, the parser commit it was built from. JDK 21 and Maven are downloaded once into
 # build\tools, so nothing gets installed. Run from anywhere: powershell -File packaging\build_parser.ps1
-param([string]$Commit = "master")
+# Pinned for local builds: a newer odota commit only comes in when this is moved on. Releases build odota's newest
+# instead (release.yml passes it through build.ps1 -ParserCommit) once the tests, the DotAnalystExtras hook below and
+# packaging/smoke_parser.py's replay check pass. To move the pin: build with -Commit <sha>, check fresh replays, put it here
+param([string]$Commit = "51c934fba40858a6061b4b60bc4b79972d420d8a")
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"  # Invoke-WebRequest is many times slower with its progress bar
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -48,37 +51,14 @@ $listen = 'new InetSocketAddress(Integer.valueOf("5600"))'
 if (-not $code.Contains($listen)) { throw "Main.java no longer has $listen; update the localhost patch in $PSCommandPath" }
 [IO.File]::WriteAllText($main, $code.Replace($listen, 'new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 5600)'))
 
-# Ranked All Pick keeps its bans in m_vecNewBannedHeroes: 16 as the draft starts, then any hero two players picked at
-# once. odota's draft code reads only the older ban slots, which ranked games leave empty, and Steam's answer lists
-# only some of the 16: give each one as a ranked_ban event (hero_id, value = the pick phase), see dotanalyst/derive.py
+# DotAnalyst's own additions (ranked bans, ...) live in packaging\parser\DotAnalystExtras.java, not inside odota's
+# code: copy it in and hand it to clarity's runner beside Parse, the one line of theirs this touches
 $parse = Join-Path $src "src\main\java\opendota\Parse.java"
 $code = [IO.File]::ReadAllText($parse)
-$field = 'boolean[] draftOrderProcessed = new boolean[24];'
-$draft = '// Picks and ban are not in order due to draft change rules changes between'
-foreach ($anchor in $field, $draft) {
-    if (-not $code.Contains($anchor)) { throw "Parse.java no longer has '$anchor'; update the ranked ban patch in $PSCommandPath" }
-}
-$bans = @'
-// DotAnalyst: ranked All Pick's bans, each once
-                Number newBans = getEntityProperty(grp, "m_pGameRules.m_vecNewBannedHeroes", null);
-                for (int i = rankedBans; newBans != null && i < newBans.intValue(); i++) {
-                    Number hero = getEntityProperty(grp, "m_pGameRules.m_vecNewBannedHeroes.%i", i);
-                    if (hero == null || hero.intValue() <= 0) {
-                        break;
-                    }
-                    Entry ban = new Entry(time);
-                    ban.type = "ranked_ban";
-                    ban.hero_id = hero.intValue();
-                    Number phase = getEntityProperty(grp, "m_pGameRules.m_nAllDraftPhase", null);
-                    ban.value = phase == null ? null : phase.intValue();
-                    output(ban);
-                    rankedBans = i + 1;
-                }
-
-
-'@
-$code = $code.Replace($field, "$field`n    int rankedBans = 0; // DotAnalyst: ranked bans given so far").Replace($draft, $bans + $draft)
-[IO.File]::WriteAllText($parse, $code)
+$run = 'runner.runWith(this);'
+if (-not $code.Contains($run)) { throw "Parse.java no longer has '$run'; update the DotAnalystExtras hook in $PSCommandPath" }
+[IO.File]::WriteAllText($parse, $code.Replace($run, 'runner.runWith(this, new DotAnalystExtras(this));'))
+Copy-Item (Join-Path $PSScriptRoot "parser\DotAnalystExtras.java") (Join-Path $src "src\main\java\opendota")
 
 & "$maven\bin\mvn.cmd" -q -f "$src\pom.xml" clean package
 if ($LASTEXITCODE) { throw "maven build failed" }

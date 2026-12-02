@@ -48,6 +48,7 @@ jobs:
           $version = if ($wanted -gt $next) { "$wanted" } else { "$next" }
           Write-Host "parser $parser, app $env:GITHUB_SHA, new: $new, version: $version"
           "new=$($new.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "parser=$parser" >> $env:GITHUB_OUTPUT
           "previous=$([regex]::Match($last, '(?m)^app ([0-9a-f]{40})').Groups[1].Value)" >> $env:GITHUB_OUTPUT
           "parser_new=$((-not ($last -like "*parser $parser*")).ToString().ToLower())" >> $env:GITHUB_OUTPUT
           "VERSION=$version" >> $env:GITHUB_ENV
@@ -68,7 +69,9 @@ jobs:
         if: steps.check.outputs.new == 'true'
         run: |
           choco install innosetup -y --no-progress
-          powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Version $env:VERSION
+          # the odota/parser commit checked above, not the one build_parser.ps1 pins for local builds: a release takes
+          # odota's newest once the tests, the hook into its code and the replay check below pass
+          powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Version $env:VERSION -ParserCommit ${{ steps.check.outputs.parser }}
           if ($LASTEXITCODE) { exit 1 }
 
       - name: Install and uninstall the setup

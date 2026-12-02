@@ -21,7 +21,7 @@ USED = {
     "interval", "player_slot", "death_tick", "obs", "sen", "obs_left", "sen_left",
     "DOTA_COMBATLOG_DEATH", "DOTA_COMBATLOG_DAMAGE", "DOTA_COMBATLOG_HEAL", "DOTA_COMBATLOG_PURCHASE",
     "DOTA_ABILITY_LEVEL", "CHAT_MESSAGE_RUNE_PICKUP", "CHAT_MESSAGE_MINIBOSS_KILL",
-    "ranked_ban",  # our parser's own event, see packaging/build_parser.ps1
+    "ranked_ban",  # our parser's own event, see packaging/parser/DotAnalystExtras.java
 }  # fmt: skip
 # the two lotus pools, in map cells: where heroes stood at the moment three lotuses became a great one (240 replays)
 LOTUS_POOLS = ((70.3, 161.3), (186.0, 93.5))

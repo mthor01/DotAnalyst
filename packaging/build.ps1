@@ -1,12 +1,15 @@
 # Builds the installer build\installer\DotAnalyst-Setup.exe: the parser, the site, the exe, then the setup.
 # Needs uv, Node.js, git and Inno Setup 6 (winget install JRSoftware.InnoSetup). Run from anywhere:
 #   powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Version 0.1.0
-param([string]$Version = "0.0.0")
+# -ParserCommit: the odota/parser commit to build instead of the one build_parser.ps1 pins (the release workflow
+# gives the newest it checked)
+param([string]$Version = "0.0.0", [string]$ParserCommit = "")
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot
 Set-Location $root
 
-powershell -ExecutionPolicy Bypass -File packaging\build_parser.ps1
+$parserArgs = if ($ParserCommit) { @("-Commit", $ParserCommit) } else { @() }
+powershell -ExecutionPolicy Bypass -File packaging\build_parser.ps1 @parserArgs
 if ($LASTEXITCODE) { throw "parser build failed" }
 
 Push-Location frontend

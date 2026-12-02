@@ -1,11 +1,12 @@
 import bz2
 import gzip
 import json
+import logging
 import os
 import subprocess
 import threading
 import time
-from collections import deque
+from collections import Counter, deque
 from compression import zstd
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from . import settings
 from .db import DATA, Match
 from .opendota import pace
 
+log = logging.getLogger("uvicorn.error")  # the logger uvicorn already prints, as the poller's
 PARSER_URL = "http://127.0.0.1:5600/"  # the parser listens on IPv4 only
 ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 OPENDOTA_MATCH = "https://api.opendota.com/api/matches/{}"
@@ -80,18 +82,52 @@ def replay_complete(dem: Path) -> bool:
     return False
 
 
-def epilogue_match_id(log: bytes) -> int | None:
-    """Match id from the epilogue line, or None if the parse did not complete."""
+def _game_info(log: bytes) -> dict | None:
+    """The epilogue line's game info (matchId_, gameMode_, ...), or None if the parse did not complete."""
     for line in reversed(log.splitlines()):
         if b"epilogue" not in line:
             continue
         try:
             event = json.loads(line)
             if event["type"] == "epilogue":
-                return json.loads(event["key"])["gameInfo_"]["dota_"]["matchId_"]
+                return json.loads(event["key"])["gameInfo_"]["dota_"]
         except (ValueError, KeyError, TypeError):
             continue
     return None
+
+
+def epilogue_match_id(log: bytes) -> int | None:
+    """Match id from the epilogue line, or None if the parse did not complete."""
+    return (_game_info(log) or {}).get("matchId_")
+
+
+# the events the stats are worked out from that every parse of a whole game has (at least 298 of 300 measured;
+# a very short game can lack wards or runes), and ranked_ban in every All Pick game, ranked or not (game mode 22)
+EXPECTED = (
+    "interval", "DOTA_COMBATLOG_DEATH", "DOTA_COMBATLOG_DAMAGE", "DOTA_COMBATLOG_HEAL", "DOTA_COMBATLOG_PURCHASE",
+    "DOTA_COMBATLOG_MODIFIER_ADD", "DOTA_COMBATLOG_MODIFIER_REMOVE", "DOTA_ABILITY_LEVEL", "obs", "sen",
+    "CHAT_MESSAGE_RUNE_PICKUP",
+)  # fmt: skip
+MISSING_STREAK = 3  # parses in a row without an event before it is reported: a Dota patch takes it from every replay
+# shortcut: in memory, so a restart counts from zero again; a break still shows within the next 3 parses
+_missing: Counter[str] = Counter()  # per event type: parses in a row without it
+_missing_lock = threading.Lock()
+
+
+def lacking(log: bytes) -> tuple[list[str], list[str]]:
+    """The events expected of this parse, and those of them it lacks."""
+    expected = [*EXPECTED, *(["ranked_ban"] if (_game_info(log) or {}).get("gameMode_") == 22 else [])]
+    return expected, [kind for kind in expected if b'"type":"%s"' % kind.encode() not in log]
+
+
+def missing_events(log: bytes) -> list[str]:
+    """The expected events the last MISSING_STREAK parses in a row lacked, each named once when its run reaches that.
+    After a Dota patch the parser can stop giving an event without any error, and a stat then goes quietly empty."""
+    expected, lacks = lacking(log)
+    with _missing_lock:  # parses run on several threads
+        for kind in expected:
+            _missing[kind] = _missing[kind] + 1 if kind in lacks else 0
+        return [kind for kind in expected if _missing[kind] == MISSING_STREAK]
 
 
 def parse_replay(
@@ -121,6 +157,9 @@ def parse_dem(dem: Path, match_id: int, client: httpx.Client, raw_dir: Path) -> 
         return False
     raw_dir.mkdir(parents=True, exist_ok=True)
     (raw_dir / f"{match_id}.jsonl.gz").write_bytes(gzip.compress(response.content))
+    if missing := missing_events(response.content):
+        log.warning("match %s: the last %d parsed replays have no %s: did a Dota patch break the parser? See "
+                    "packaging/build_parser.ps1", match_id, MISSING_STREAK, ", ".join(missing))  # fmt: skip
     return True
 
 

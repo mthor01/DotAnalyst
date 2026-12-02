@@ -12,7 +12,7 @@
 - Make a new git commit for every change you make but ask before pushing
 
 # Architecture decisions
-- Replay parsing via odota/parser, no Docker: `packaging/build_parser.ps1` builds it with our patches (localhost only, ranked bans) into build/parser, and the server starts it (HTTP on port 5600, POST .dem, returns JSON lines)
+- Replay parsing via odota/parser, no Docker: `packaging/build_parser.ps1` builds a pinned odota commit into build/parser with one localhost patch, and our own parser features in packaging/parser/DotAnalystExtras.java beside odota's code (not inside it), and the server starts it (HTTP on port 5600, POST .dem, returns JSON lines)
 - Keep raw parser output per match (compressed .jsonl.gz); derived stats tables are recomputable from it
 
 # Gotchas
