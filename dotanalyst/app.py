@@ -2,6 +2,7 @@
 
 Absolute imports, because PyInstaller runs this file as __main__."""
 import os
+import shutil
 import socket
 import sys
 import threading
@@ -220,6 +221,9 @@ def main() -> None:
         if version := update.installed_version():
             updates(version)
 
+    # the window's HTTP cache goes at each start: its pages come from this PC, so it saves nothing, and a page kept
+    # from before an update would show the old version (see Frontend in api.py). Its local storage stays
+    shutil.rmtree(Path(os.environ["APPDATA"]) / "pywebview" / "EBWebView" / "Default" / "Cache", ignore_errors=True)
     # private mode would forget the window's local storage at every close
     webview.start(started, private_mode=False, icon=icon_file)
     quitting.set()  # ends the 6-hourly wait

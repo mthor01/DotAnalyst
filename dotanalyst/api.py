@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Annotated
 
 import httpx
-from fastapi import Body, Depends, FastAPI, HTTPException, Query
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -433,5 +433,18 @@ def team(
     return found
 
 
+class Frontend(StaticFiles):
+    """The built site. The page itself is asked for again each time (no-cache: a quick 304 while unchanged): the app's
+    window keeps its HTTP cache between starts, and an index.html it reused after an update would load the old
+    version's scripts from that cache. The files under assets/ carry a hash of their content in the name, so they may
+    stay cached."""
+
+    async def get_response(self, path: str, scope) -> Response:
+        response = await super().get_response(path, scope)
+        if Path(path).parts[:1] != ("assets",):  # path is the OS's: assets\x.js on Windows
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 if FRONTEND.is_dir():  # after the API routes, so /api/* wins
-    app.mount("/", StaticFiles(directory=FRONTEND, html=True))
+    app.mount("/", Frontend(directory=FRONTEND, html=True))
