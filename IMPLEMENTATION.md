@@ -40,7 +40,9 @@ Known limits: a roaming support gets the zone it spent most seconds in, and "jun
 
 Read from: the `death_tick` events (the deaths that count on the scoreboard).
 
-Deaths less than 15 seconds apart belong to one group. A group of 3 or more deaths is a teamfight. Its window starts 15 seconds before the first death and ends 15 seconds after the last (`FIGHT_GAP`, `FIGHT_DEATHS`).
+Deaths belong to one group when each comes less than 15 seconds after the group's last death and lies at most a third of the map (127 / 3 ≈ 42 cells) from every death already in it. A death that fits no group starts its own, so a fight and a pick-off in another lane in the same seconds are kept apart, and fights in different places can overlap in time. A death without a position fits any group. A group of 3 or more deaths is a teamfight. Its window starts 15 seconds before the first death and ends 15 seconds after the last (`FIGHT_GAP`, `FIGHT_REACH`, `FIGHT_DEATHS`). Since December 2026: before that, deaths in three lanes at once made a fight.
+
+Known limit: "took part", damage and healing count everything inside the window, wherever it happened, so a hero trading hits in another lane during the fight counts as taking part.
 
 Per fight and player:
 
@@ -57,7 +59,7 @@ Read from: `death_tick` for the death itself, the combat log for the killer, the
 
 The combat log reports deaths that do not count (Aegis, reincarnation, clones: up to 18 extra in a match), so it only supplies the killer: the source of a combat-log death of the same hero in the same second, the one before or the one after. A death without such a line, or with a source that is not a hero, has no killer.
 
-A death is "in a teamfight" when its second lies inside a fight's window.
+A death is "in a teamfight" when it is one of a fight's deaths (see Teamfights), not merely inside its window. The fight's map on the Teamfights tab shows the deaths in a teamfight inside its window: two fights in different places at the same time would each show the other's deaths too.
 
 Checked: `death_tick` equals the scoreboard for all 690 players of 69 replays.
 

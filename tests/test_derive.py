@@ -159,33 +159,51 @@ def test_deaths_are_the_scoreboard_deaths(rows):
 
 
 def test_fight_grouping():
-    assert fights([0, 10, 20]) == [(-15, 35, 3)]
-    assert fights([100, 114, 129]) == []  # the third death comes 15 s after the second: too late
-    assert fights([5, 6]) == []
+    def at(*deaths):  # (time, x, y)
+        return [{"time": t, "x": x, "y": y} for t, x, y in deaths]
+
+    def windows(deaths):
+        return [(start, end, len(members)) for start, end, members in fights(deaths)]
+
+    mid = (128, 128)
+    assert windows(at((0, *mid), (10, *mid), (20, *mid))) == [(-15, 35, 3)]
+    assert windows(at((100, *mid), (114, *mid), (129, *mid))) == []  # the third death comes 15 s after the second: too late
+    assert windows(at((5, *mid), (6, *mid))) == []
+    # one death in each lane in the same seconds: top, mid and bottom are more than a third of the map apart
+    assert windows(at((0, 75, 180), (2, *mid), (4, 180, 75))) == []
+    # a fight in mid goes on while someone dies in the bottom lane; it ends 15 s after its own last death
+    assert windows(at((0, *mid), (5, 180, 75), (8, 130, 125), (12, 125, 130))) == [(-15, 27, 3)]
+    # 40 cells from the first death but 50 from the second: a third of the map from each, not just from one
+    assert windows(at((0, 100, 128), (1, 140, 128), (2, 90, 128))) == []
+    # a death without a position cannot be ruled out
+    assert windows(at((0, *mid), (1, None, None), (2, *mid))) == [(-15, 17, 3)]
 
 
 def test_teamfights(rows):
     assert [(f["start"], f["end"], f["deaths"]) for f in rows[Teamfight]] == [
-        (378, 410, 4), (519, 557, 3), (575, 627, 4), (662, 717, 4), (812, 863, 6),
+        (378, 409, 3), (519, 557, 3), (662, 709, 3), (812, 863, 6),
     ]  # fmt: skip
-    assert sum(d["in_teamfight"] for d in rows[Death]) == 4 + 3 + 4 + 4 + 6
+    # left out as too far away: 6:35 bottom right while three died top; 11:42 in the bottom half while three died top;
+    # 9:50 to 10:12, two deaths in the top lane, one 55 cells off in the Radiant jungle and one in the bottom lane
+    assert sum(d["in_teamfight"] for d in rows[Death]) == 3 + 3 + 3 + 6
+    assert not next(d for d in rows[Death] if d["time"] == 395)["in_teamfight"]
     first = {p["player_slot"]: p for p in rows[TeamfightPlayer] if p["n"] == 0}
     assert len(first) == 10
-    assert sum(p["deaths"] for p in first.values()) == 4
+    assert sum(p["deaths"] for p in first.values()) == 3
     assert first[PHOENIX]["took_part"] and first[PHOENIX]["deaths"] == 1 and first[PHOENIX]["damage"] > 0
     assert not first[DAWNBREAKER]["took_part"] and first[DAWNBREAKER]["damage"] == 0  # was mid, away from it
 
 
 def test_teamfight_healing_and_gains(rows):
     fight = {(p["n"], p["player_slot"]): p for p in rows[TeamfightPlayer]}
-    # first fight, 6:18 to 6:50: every heal was a hero healing itself (Muerta 593), so nobody healed anyone
+    # first fight, 6:18 to 6:49: every heal was a hero healing itself (Muerta 593), so nobody healed anyone
     assert [fight[0, slot]["healing"] for slot in (MUERTA, 130, 4, 2, DAWNBREAKER, 1)] == [0, 0, 0, 0, 0, 0]
-    # net worth and experience at 6:50 minus at 6:18; Lich (slot 2) died in it, Pangolier (131) was not near
-    assert (fight[0, MUERTA]["net_worth_gain"], fight[0, MUERTA]["xp_gain"]) == (489, 454)
-    assert (fight[0, 2]["net_worth_gain"], fight[0, 131]["xp_gain"]) == (39, 0)
+    # net worth and experience at 6:49 minus at 6:18; Lich (slot 2) died in it, Pangolier (131) was not near
+    assert (fight[0, MUERTA]["net_worth_gain"], fight[0, MUERTA]["xp_gain"]) == (488, 454)
+    assert (fight[0, 2]["net_worth_gain"], fight[0, 131]["xp_gain"]) == (38, 0)
     # last fight: Dawnbreaker healed Luna for 135 (and itself for 205, not counted); Phoenix healed Luna for 28
-    assert (fight[4, DAWNBREAKER]["healing"], fight[4, PHOENIX]["healing"]) == (135, 28)
-    assert (fight[4, 131]["net_worth_gain"], fight[4, 131]["xp_gain"]) == (930, 1487)
+    assert (fight[3, DAWNBREAKER]["healing"], fight[3, PHOENIX]["healing"]) == (135, 28)
+    assert (fight[3, 131]["net_worth_gain"], fight[3, 131]["xp_gain"]) == (930, 1487)
 
 
 def test_wards(rows):
@@ -313,7 +331,7 @@ def test_recompute_is_repeatable_and_feeds_the_match_query():
 
         found = queries.match(session, MATCH_ID)
         assert len({r["player_slot"] for r in found["player_minute"]}) == 10
-        assert len(found["deaths"]) == 37 and len(found["teamfights"]) == 5 and len(found["lanes"]) == 10
+        assert len(found["deaths"]) == 37 and len(found["teamfights"]) == 4 and len(found["lanes"]) == 10
         assert queries.match(session, 2)["player_minute"] == []
         assert queries.match(session, 3) is None
 

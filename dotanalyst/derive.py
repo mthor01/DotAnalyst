@@ -36,6 +36,7 @@ GATE_CHANNEL = 4  # seconds a twin gate's channel takes; one that ends sooner wa
 GATE_MODIFIER = "modifier_twin_gate_warp_channel"
 FIGHT_GAP = 15  # seconds without a death that end a fight; also how long before the first death it starts
 FIGHT_DEATHS = 3
+FIGHT_REACH = 127 / 3  # cells: a third of the map; deaths further apart are separate pick-offs, not one fight
 LANING_END = 600
 WISDOM_RUNE = 8  # the rune kind in a pick-up message
 # the two wisdom runes, in map cells: where heroes stood picking them up (388 pick-ups in 40 replays). Each side's
@@ -342,16 +343,21 @@ def talent_trees(log: Log) -> list[dict]:
     ]
 
 
-def fights(death_times: list[int]) -> list[tuple[int, int, int]]:
-    """(start, end, deaths) of each teamfight: deaths less than FIGHT_GAP apart, at least FIGHT_DEATHS of them."""
-    groups: list[list[int]] = []  # [first death, last death, count]
-    for time in sorted(death_times):
-        if groups and time - groups[-1][1] < FIGHT_GAP:
-            groups[-1][1] = time
-            groups[-1][2] += 1
+def fights(deaths: list[dict]) -> list[tuple[int, int, list[dict]]]:
+    """(start, end, its deaths) of each teamfight: at least FIGHT_DEATHS deaths, each less than FIGHT_GAP after the
+    one before and at most FIGHT_REACH cells from every other. Fights in different places can overlap in time."""
+
+    def near(a: dict, b: dict) -> bool:  # a death without a position cannot be ruled out
+        return a["x"] is None or b["x"] is None or hypot(a["x"] - b["x"], a["y"] - b["y"]) <= FIGHT_REACH
+
+    groups: list[list[dict]] = []
+    for death in sorted(deaths, key=lambda d: d["time"]):
+        group = next((g for g in groups if death["time"] - g[-1]["time"] < FIGHT_GAP and all(near(death, d) for d in g)), None)
+        if group is None:
+            groups.append([death])
         else:
-            groups.append([time, time, 1])
-    return [(first - FIGHT_GAP, last + FIGHT_GAP, count) for first, last, count in groups if count >= FIGHT_DEATHS]
+            group.append(death)
+    return [(g[0]["time"] - FIGHT_GAP, g[-1]["time"] + FIGHT_GAP, g) for g in groups if len(g) >= FIGHT_DEATHS]
 
 
 def deaths(log: Log) -> list[dict]:
@@ -362,7 +368,6 @@ def deaths(log: Log) -> list[dict]:
         if e["type"] == "DOTA_COMBATLOG_DEATH" and e.get("targetname") in log.hero_slot:
             killers[e["time"], log.hero_slot[e["targetname"]]] = log.hero_slot.get(e.get("sourcename"))
     ticks = [e for e in log.events if e["type"] == "death_tick" and e["slot"] in log.player_slot]
-    windows = fights([e["time"] for e in ticks])
     rows = []
     for e in ticks:
         time, slot = e["time"], e["slot"]
@@ -373,9 +378,12 @@ def deaths(log: Log) -> list[dict]:
             {
                 "player_slot": log.player_slot[slot], "time": time, "x": where.get("x"), "y": where.get("y"),
                 "killer_slot": None if killer is None else log.player_slot[killer],
-                "in_teamfight": any(start <= time <= end for start, end, _ in windows),
+                "in_teamfight": False,
             }  # fmt: skip
         )
+    for _, _, members in fights(rows):
+        for death in members:
+            death["in_teamfight"] = True
     return rows
 
 
@@ -383,8 +391,8 @@ def teamfights(log: Log, death_rows: list[dict]) -> tuple[list[dict], list[dict]
     """Fights, and for each fight one row per player. A player took part by trading damage with an enemy hero or dying."""
     hits, heals = list(log.hero_hits()), list(log.hero_heals())
     fight_rows, player_rows = [], []
-    for n, (start, end, count) in enumerate(fights([d["time"] for d in death_rows])):
-        fight_rows.append({"n": n, "start": start, "end": end, "deaths": count})
+    for n, (start, end, members) in enumerate(fights(death_rows)):
+        fight_rows.append({"n": n, "start": start, "end": end, "deaths": len(members)})
         dealt, healed, involved = Counter(), Counter(), set()
         for time, attacker, victim, damage in hits:
             if start <= time <= end:
@@ -393,7 +401,7 @@ def teamfights(log: Log, death_rows: list[dict]) -> tuple[list[dict], list[dict]
         for time, healer, amount in heals:
             if start <= time <= end:
                 healed[healer] += amount
-        died = Counter(d["player_slot"] for d in death_rows if start <= d["time"] <= end)
+        died = Counter(d["player_slot"] for d in members)  # a pick-off elsewhere in the same seconds is not this fight's
         for slot, player_slot in sorted(log.player_slot.items()):
             # the window can reach past the last second of the game
             before, after = log.at.get((start, slot)), log.at.get((min(end, log.end), slot))

@@ -96,8 +96,8 @@ def test_observer_lifetime(match):
 
 
 def test_fight_participation(match):
-    assert metrics.fight_participation(match, PHOENIX) == 1  # died in each of the five fights
-    assert metrics.fight_participation(match, DAWNBREAKER) == 4 / 5  # no damage either way in the first
+    assert metrics.fight_participation(match, PHOENIX) == 1  # died in each of the four fights
+    assert metrics.fight_participation(match, DAWNBREAKER) == 3 / 4  # no damage either way in the first
     assert metrics.fight_participation({**match, "teamfight_players": []}, PHOENIX) is None
 
 
@@ -136,7 +136,7 @@ def test_kill_participation(match):
 
 def test_deaths_outside_fights(match):
     assert metrics.deaths_outside_fights(match, DAWNBREAKER) == 5  # six deaths, only the one at 14:03 in a fight
-    assert metrics.deaths_outside_fights(match, PHOENIX) == 2  # 1:40 and 2:30
+    assert metrics.deaths_outside_fights(match, PHOENIX) == 3  # 1:40, 2:30 and 10:03 (top lane, no fight there)
     assert metrics.deaths_outside_fights(match, SHADOW_FIEND) == 0  # never died
 
 

@@ -388,7 +388,8 @@
   /** The largest swing of any fight shown, per measure: the scale of the swing bars. */
   const swingBound = $derived(GAINS.map(([key]) => Math.max(1, ...fights.map((f) => Math.abs(swing(f.n, key))))))
   const fallen = (fight: MatchDetail['teamfights'][number]) =>
-    match!.deaths.filter((d) => d.x !== null && d.time >= fight.start && d.time <= fight.end)
+    // shortcut: two fights in different places at the same time both show the other's deaths; store each death's fight n if that matters
+    match!.deaths.filter((d) => d.x !== null && d.in_teamfight && d.time >= fight.start && d.time <= fight.end)
 
   // ---- the scoreboard's unfolded players: what the table has no room for
   let openPlayers = $state<number[]>([])
