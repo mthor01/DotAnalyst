@@ -36,9 +36,11 @@
   // the league pages are about other people's games: no account and none of the filters apply
   const league = $derived(!!teamId || !!leagueId || (!matchId && page === 'tournaments'))
   let accounts = $state<Account[]>([])
-  // the tour's example player joins the comparison's choices while the tour runs, without being tracked
+  // while the tour runs and no other profile is tracked, its example player joins the comparison, untracked, so the
+  // comparison has someone beside the main profile (it picks the next account in the list)
+  const example = $derived(tour.example && accounts.length < 2 ? tour.example : null)
   const compareAccounts = $derived(
-    tour.example ? [...accounts, { account_id: tour.example, label: 'Example player', history_exposed: null, avatar: null, heroes: [] }] : accounts,
+    example ? [...accounts, { account_id: example, label: 'Example player', history_exposed: null, avatar: null, heroes: [] }] : accounts,
   )
   let error = $state('')
   let filters = $state({ account_id: '', lobby_type: '', game_mode: '', hero_id: '' })
@@ -353,8 +355,8 @@
       onaccount={(id) => (filters.account_id = id)}
       account={accounts.find((a) => String(a.account_id) === filters.account_id)} />
   {:else}
-    <!-- built anew when the pair asked for changes: the tour's example goes, the page's own choice resets -->
-    {#key comparePair?.join()}<Compare {query} accounts={compareAccounts} pair={comparePair} />{/key}
+    <!-- built anew when the pair asked for or the tour's example changes, so its choice is never one no longer listed -->
+    {#key `${comparePair?.join()} ${example}`}<Compare {query} accounts={compareAccounts} pair={comparePair} />{/key}
   {/if}
   {/key}
   </div>

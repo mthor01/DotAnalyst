@@ -15,8 +15,9 @@
 
   /** hash: the page the step opens; at: the part it points at, the first selector found (none: the card is centred);
    * with: more parts lit beside it; open: a part shown as on hover; act: what the user does to the part before Next
-   * (the part takes the mouse then; clicks on its skip parts are stopped), and then: the text once done. with and open
-   * of a step with act count once done. Texts stay short and plain, without colons or semicolons */
+   * (the part takes the mouse then; clicks on its skip parts are stopped), then: the text once done, and thenAt: the
+   * parts lit once done instead of at, as one box around all of them. with and open of a step with act count once done.
+   * Texts stay short and plain, without colons or semicolons */
   type Step = {
     title: string
     text: string
@@ -26,8 +27,11 @@
     open?: string
     act?: { event: 'mouseover' | 'click'; on: string; skip?: string }
     then?: string
+    thenAt?: string[]
   }
   const PROFILE_TAB = (id: string) => `.content [role="tab"][data-block="profile.${id}"]`
+  const PAGE_LINK = (id: string) => `nav[aria-label="Pages"] a[href="#${id}"]`
+  const TOURNAMENTS_TAB = (id: string) => `.tabs button[data-block="tournaments.${id}"]`
   const steps = $derived<Step[]>([
     {
       title: 'Your profile',
@@ -49,21 +53,55 @@
       hash: 'profile',
       at: [PROFILE_TAB('matches')],
       act: { event: 'click', on: '[data-block="profile.matches"]' },
+      thenAt: ['.content'],
     },
     {
       title: 'Unfold a match',
-      text: 'Click a match to unfold it.',
-      then: 'This quick look works almost everywhere on the site. Open match shows every detail of the game.',
+      text: 'Click your newest match to unfold it.',
+      then: 'This quick look works almost everywhere on the site.',
       hash: 'profile/matches',
       at: ['tr.folds'],
-      with: ['tr.more', 'tr.folds .open'],
       act: { event: 'click', on: 'tr.folds', skip: 'a[href]' },
+      thenAt: ['tr.folds', 'tr.more'],
+    },
+    {
+      title: 'Open match',
+      text: 'Open match shows every detail of a game. We skip that for now and move on.',
+      hash: 'profile/matches',
+      at: ['tr.folds .open'],
+    },
+    {
+      title: 'Teammates',
+      text: 'Click Teammates.',
+      then: 'This tab shows how you perform with your usual teammates. That includes your friends, and it also shows which heroes you do well with or against.',
+      hash: 'profile/matches',
+      at: [PROFILE_TAB('teammates')],
+      act: { event: 'click', on: '[data-block="profile.teammates"]' },
+      thenAt: ['.content'],
+    },
+    {
+      title: 'Add your teammates',
+      text: 'Click Add frequent teammates. It finds the players you often play with and adds them to your profiles.',
+      then: 'Done. Their matches now load in the background like yours.',
+      hash: 'profile/teammates',
+      at: ['[data-tour="add-teammates"]', '[data-block="profile.teammates"]'],
+      act: { event: 'click', on: '[data-tour="add-teammates"]' },
+    },
+    {
+      title: 'Add profile',
+      text: 'Add profile is how you add any profile yourself, by friend id or Steam id. Switch between your profiles with the name at the top.',
+      hash: 'profile/teammates',
+      at: ['[data-tour="add-profile"]'],
+      with: ['header.title .pick'],
     },
     {
       title: 'Player comparison',
-      text: 'Here you compare two profiles side by side. The other player is an example from your matches and goes away after the tour. Your history is still downloading, so this can take a while. Then you can compare any profile you added.',
-      hash: 'compare',
-      at: ['.content'],
+      text: 'Click Player comparison.',
+      then: 'Here you compare yourself directly with your friends or with pro players you added. DotAnalyst always gets your main profile first, so you may have to wait a bit before this is ready.',
+      hash: 'profile/teammates',
+      at: [PAGE_LINK('compare')],
+      act: { event: 'click', on: PAGE_LINK('compare') },
+      thenAt: ['.content'],
     },
     {
       title: 'Replays first, then stats',
@@ -74,7 +112,7 @@
     {
       title: 'What is happening right now',
       text: 'Hover over this bar to see what runs in the background.',
-      then: 'Here you see each step at work and how far each profile got. Click the bar for the whole queue.',
+      then: 'Here you see each step at work and how far each profile got. Clicking the bar opens a detailed debugging page, but we skip that for now.',
       hash: 'profile',
       at: ['.progress'],
       with: ['.progress .panel'],
@@ -83,49 +121,29 @@
     },
     {
       title: 'Reload',
-      text: "Pages don't update by themselves. Click ↻ to load what came in.",
-      then: 'Done. Click it whenever you want the newest data.',
+      text: 'DotAnalyst updates your data in the background, but your screen only shows it once you change tabs or reload with this button. Click ↻ now.',
+      then: 'Done. Use it whenever you want to see the newest data.',
       hash: 'profile',
       at: ['.reload'],
       act: { event: 'click', on: '.reload' },
     },
     {
-      title: 'More profiles',
-      text: 'Add profile tracks another player by their friend id or Steam id. Switch between profiles with the name at the top.',
-      hash: 'profile',
-      at: ['[data-tour="add-profile"]'],
-    },
-    {
-      title: 'Teammates',
-      text: 'Click Teammates.',
-      then: 'This tab shows how you do with the players you track.',
-      hash: 'profile',
-      at: [PROFILE_TAB('teammates')],
-      act: { event: 'click', on: '[data-block="profile.teammates"]' },
-    },
-    {
-      title: 'Add your teammates',
-      text: 'Click Add frequent teammates. It tracks the players who were often on your team.',
-      then: 'Done. Their matches now load in the background like yours.',
-      hash: 'profile/teammates',
-      at: ['[data-tour="add-teammates"]', '[data-block="profile.teammates"]'],
-      act: { event: 'click', on: '[data-tour="add-teammates"]' },
-    },
-    {
       title: 'Tournaments',
       text: 'Click Tournaments.',
-      then: 'Here you follow pro and amateur tournaments with their brackets, games and stats.',
+      then: 'This is Home. It shows the tournaments you subscribed to, so for now it is empty. Let us find some.',
       hash: 'profile',
-      at: ['nav[aria-label="Pages"] a[href="#tournaments"]'],
-      act: { event: 'click', on: 'nav[aria-label="Pages"] a[href="#tournaments"]' },
+      at: [PAGE_LINK('tournaments')],
+      act: { event: 'click', on: PAGE_LINK('tournaments') },
+      thenAt: ['.content'],
     },
     {
       title: 'Explore',
       text: 'Click Explore.',
       then: 'Explore shows the tournaments going on, coming up and just finished.',
       hash: 'tournaments',
-      at: ['[data-block="tournaments.explore"]'],
-      act: { event: 'click', on: '[data-block="tournaments.explore"]' },
+      at: [TOURNAMENTS_TAB('explore')],
+      act: { event: 'click', on: TOURNAMENTS_TAB('explore') },
+      thenAt: ['.content'],
     },
     {
       title: 'Subscribing',
@@ -134,10 +152,13 @@
       at: ['[data-tour="subscribe"][aria-pressed="false"]', '[data-tour="subscribe"]'],
     },
     {
-      title: 'Your tournaments',
-      text: 'The tournaments you subscribed to show up here on Home, with live games and the latest results.',
-      hash: 'tournaments',
-      at: ['[data-block="tournaments.home.mine"]', '[data-block="tournaments.home"]'],
+      title: 'Back to Home',
+      text: 'Click Home.',
+      then: 'Now Home shows the tournaments you subscribed to, with live games and the latest results.',
+      hash: 'tournaments/explore',
+      at: [TOURNAMENTS_TAB('home')],
+      act: { event: 'click', on: TOURNAMENTS_TAB('home') },
+      thenAt: ['.content'],
     },
     {
       title: "That's the tour",
@@ -167,6 +188,14 @@
     return w > 0 && h > 0 ? { x, y, w, h } : null // scrolled out of the window: found, but nothing to light yet
   }
 
+  /** One box around all these, null when none is there */
+  function around(boxes: (Box | null)[]): Box | null {
+    const found = boxes.filter((b): b is Box => !!b)
+    if (!found.length) return null
+    const [x, y] = [Math.min(...found.map((b) => b.x)), Math.min(...found.map((b) => b.y))]
+    return { x, y, w: Math.max(...found.map((b) => b.x + b.w)) - x, h: Math.max(...found.map((b) => b.y + b.h)) - y }
+  }
+
   let did = $state(false) // the step's act was done
   // a step with act holds Next until it is done, unless its part is not there to act on (a new profile has no tabs yet)
   const waiting = $derived(!!step?.act && !did && !!box)
@@ -183,10 +212,7 @@
   // opens the step's page, then follows its parts every frame: the page may load, grow or scroll under them
   $effect(() => {
     if (!step) return
-    // the comparison opens on the main profile and the example (untracked: a later example would not rerun the step)
-    const [main, example] = untrack(() => [prefs.s?.main_account, tour.example])
-    const hash = step.hash === 'compare' && main && example ? `compare/${main}/${example}` : step.hash
-    if (location.hash.slice(1) !== hash) location.hash = hash
+    if (location.hash.slice(1) !== step.hash) location.hash = step.hash
     did = false
     const act = step.act
     const acted = (e: Event) => {
@@ -204,7 +230,7 @@
         el.scrollIntoView({ block: 'nearest' })
         scrolled = true
       }
-      const main = inWindow(el)
+      const main = step.thenAt && did ? around(step.thenAt.map((s) => inWindow(document.querySelector(s)))) : inWindow(el)
       const extra = step.with && (!step.act || did) ? step.with.map((s) => inWindow(document.querySelector(s))) : []
       const found = main ? [main, ...extra.filter((b): b is Box => !!b)] : []
       if (JSON.stringify(found) !== JSON.stringify(parts)) parts = found
@@ -249,7 +275,6 @@
   })
   function end() {
     tour.step = -1
-    if (tour.example && location.hash.includes(`/${tour.example}`)) location.hash = 'compare' // without the example
     tour.example = null
   }
   const go = (by: number) => (tour.step + by >= steps.length ? end() : (tour.step = Math.max(0, tour.step + by)))
