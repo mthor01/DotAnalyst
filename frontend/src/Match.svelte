@@ -1364,7 +1364,9 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .items {
+  /* the Builds tab's rows of items; span only: the scoreboard's td.items must stay a table cell, or its icons and its
+     row line slip out of line with the rest of the row */
+  span.items {
     display: flex;
     flex-wrap: wrap;
     gap: 6px 3px;
