@@ -32,7 +32,7 @@
   const size = (b: number) =>
     b >= 2 ** 30 ? `${(b / 2 ** 30).toFixed(1)} GB` : b >= 2 ** 20 ? `${Math.round(b / 2 ** 20)} MB` : `${Math.round(b / 2 ** 10)} kB`
   // the server lists the parts in a fixed order, so each part keeps its colour whether or not the others are empty
-  const SLICE = ['series-1', 'series-2', 'series-3', 'series-4', 'series-5', 'series-6'] as const
+  const SLICE = ['series-1', 'series-2', 'series-3', 'series-4', 'series-5', 'series-6', 'muted'] as const // the last: Other
   const parts = $derived(status ? status.storage.map((p, i) => ({ ...p, ink: SLICE[i] })) : [])
   const total = $derived(parts.reduce((sum, p) => sum + p.bytes, 0))
   const share = (b: number) => (b === 0 ? '0%' : b / total < 0.01 ? '<1%' : `${Math.round((b / total) * 100)}%`)
