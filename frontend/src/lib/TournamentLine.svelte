@@ -15,9 +15,10 @@
     new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }), timeZone: 'UTC' })
   const when = $derived(start === null ? '' : end === null || short(start) === short(end) ? short(start) : `${short(start)} – ${short(end)}`)
   const upcoming = $derived(winner === undefined && start !== null && start > Date.now())
-  const days = $derived(start === null ? 0 : Math.ceil((start - Date.now()) / DAY))
+  // whole UTC days, as the dates are shown: hours to the start rounded up put tomorrow's at 2 days before noon
+  const days = $derived(start === null ? 0 : Math.floor(start / DAY) - Math.floor(Date.now() / DAY))
   const status = $derived(
-    winner !== undefined ? '' : upcoming ? (days <= 1 ? 'Starts tomorrow' : `In ${days} days`) : league.status === 'live' ? 'Live' : STATUS[league.status],
+    winner !== undefined ? '' : upcoming ? (days <= 0 ? 'Starts today' : days === 1 ? 'Starts tomorrow' : `In ${days} days`) : league.status === 'live' ? 'Live' : STATUS[league.status],
   )
   const href = $derived(league.league_id !== null ? `#league/${league.league_id}` : league.lp_page ? liquipedia(league.lp_page) : undefined)
   async function flip() {
