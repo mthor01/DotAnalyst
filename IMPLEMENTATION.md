@@ -211,7 +211,7 @@ One function each in `dotanalyst/metrics.py`, stored per player and match in `me
 | `camps_stacked` | Camps stacked in the whole match: the player's replay count (see Camps stacked) in the last whole minute row, so a stack in the final partial minute is missed. No value without a minute row |
 | `fight_participation` | Share of the match's teamfights the player took part in |
 | `kill_participation` | (kills + assists) / kills of the team, from the scoreboard |
-| `deaths_outside_fights` | Deaths outside every fight window |
+| `deaths_outside_fights` | Deaths that are not one of a teamfight's deaths (see Deaths): a pick-off elsewhere during a fight counts |
 
 Known limit: the lane differences describe the lane, not the player, and a lane of two against one compares two heroes' sums with one hero's.
 
