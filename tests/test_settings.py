@@ -76,6 +76,24 @@ def test_a_change_is_kept_in_env_and_counts_at_once(tmp_path):
     assert settings.values()["replay_dir"] is None and settings.values()["hidden"] == "profile.laning,filters.role"
 
 
+def test_steams_own_folder_also_clears_the_setups_answer(monkeypatch):
+    key = rf"Software\DotAnalystTest-{uuid.uuid4().hex}"  # made up, deleted again
+    monkeypatch.setattr(settings, "SETUP_KEY", key)
+    monkeypatch.setattr(settings.sys, "frozen", True, raising=False)
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
+        winreg.SetValueEx(k, "ReplayDir", 0, winreg.REG_SZ, "")  # the setup's "don't use my replays"
+        winreg.SetValueEx(k, "DataDir", 0, winreg.REG_SZ, r"D:\Dota data")
+    try:
+        settings.change("replay_dir", None)  # else app.main puts "" back at the next start
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            assert winreg.QueryValueEx(k, "DataDir")[0] == r"D:\Dota data"
+            with pytest.raises(FileNotFoundError):
+                winreg.QueryValueEx(k, "ReplayDir")
+        settings.change("replay_dir", None)  # nothing left to take away
+    finally:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
+
+
 def test_the_password_is_shown_only_as_whether_there_is_one():
     settings.change("alt_password", "hunter2")
     assert settings.values()["alt_password"] is True

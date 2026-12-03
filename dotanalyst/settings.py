@@ -30,6 +30,7 @@ TEXTS = {
     "hidden": ("HIDDEN", re.compile(r"([a-z0-9.]+(,[a-z0-9.]+)*)?")),  # the design page's hidden parts, by id
 }
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"  # the setup's "start with Windows" writes the same value
+SETUP_KEY = r"Software\DotAnalyst"  # the setup's answers, which the installed app reads at start (app.installed_settings)
 
 
 def number(name: str) -> int:
@@ -83,8 +84,21 @@ def change(name: str, value) -> None:
         save_env(TEXTS[name][0], value)
     elif name == "replay_dir":
         save_env("DOTA_REPLAY_DIR", value)
+        if value is None and getattr(sys, "frozen", False):
+            forget_setup_replay_dir()  # else its ReplayDir fills the gap at the next start (app.main)
     else:
         set_run_at_login(value)
+
+
+def forget_setup_replay_dir() -> None:
+    """Take the setup's ReplayDir answer away, so no value stands for Steam's own folder there as in .env."""
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, SETUP_KEY, 0, winreg.KEY_SET_VALUE) as k:
+            winreg.DeleteValue(k, "ReplayDir")
+    except FileNotFoundError:
+        pass
 
 
 def run_at_login(key: str = RUN_KEY) -> bool:
