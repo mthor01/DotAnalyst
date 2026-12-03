@@ -9,7 +9,7 @@
   // Home: Explore of your tournaments (explore.home), and the search to find and subscribe to more
   let found = $state<HomeAnswer | null>(null)
   let error = $state('')
-  const load = () => get<HomeAnswer>('home').then((a) => (found = a), (e) => (error = e.message))
+  const load = () => get<HomeAnswer>('home').then((a) => ((found = a), (error = '')), (e) => (error = e.message))
   load()
   const league = (id: number | string) => found?.leagues[String(id)]
 
@@ -28,6 +28,7 @@
       const page = await get<CatalogRow[]>('catalog', params(offset))
       results = offset ? [...results, ...page] : page
       more = page.length === PAGE
+      error = '' // an earlier failure (the server restarting, say) is over
     } catch (e) {
       error = (e as Error).message
     }
