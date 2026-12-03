@@ -113,6 +113,16 @@ def test_a_download_waits_as_the_settings_cap_says(tmp_path, monkeypatch):
     assert sum(slept) == pytest.approx(len(body) / 1024)
 
 
+def test_a_download_stops_when_the_app_closes(tmp_path, monkeypatch):
+    body = zstd.compress(b"replay" * 1000)
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, content=body)))
+    monkeypatch.setattr(replay, "CLOSING", threading.Event())
+    replay.CLOSING.set()
+    with pytest.raises(replay.ReplayError, match="closing"):
+        replay.download_replay("http://replay1.valve.net/570/7_1.dem.bz2", tmp_path / "7.dem", client)
+    assert not replay.DOWNLOADING
+
+
 def test_new_games_are_looked_for_at_the_settings_interval():
     assert poll.wait_after("accounts") == poll.LOOP_SECONDS
     settings.change("check_seconds", 300)

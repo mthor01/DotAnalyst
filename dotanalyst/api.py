@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catalog, derive, explore, league_page, league_stats, load_env, opendota, parser, poll, queries, restart, save_env, settings, update
+from . import catalog, derive, explore, league_page, league_stats, load_env, opendota, parser, poll, queries, replay, restart, save_env, settings, update
 from .db import DATA, Ability, Account, Hero, Item, League, LeagueCatalog, open_engine
 from .replay import ReplayError
 from .steam import ANONYMOUS, STEAM_ID_BASE, SteamError, leagues, store_avatars, store_names
@@ -27,6 +27,7 @@ async def lifespan(app: FastAPI):
     replay_parser = parser.start()  # before the poller, which sends it replays
     stop = poll.start(engine)
     yield
+    replay.CLOSING.set()
     stop.set()
     parser.stop(replay_parser)
 

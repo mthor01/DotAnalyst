@@ -57,6 +57,9 @@ class Throttle:
 
 
 THROTTLE = Throttle()
+# set as the app closes: a download under way stops, as its worker thread keeps the process (and the mutex an update's
+# setup waits for, about 30 s) alive until it ends, and Valve may take 80 s
+CLOSING = threading.Event()
 
 
 def replay_complete(dem: Path) -> bool:
@@ -261,6 +264,8 @@ def download_replay(url: str, dem: Path, client: httpx.Client) -> bool:
         try:
             with dem.open("wb") as out:
                 for chunk in response.iter_bytes():
+                    if CLOSING.is_set():
+                        raise ReplayError(f"{dem.name}: download stopped, the app is closing")
                     now["bytes"] += len(chunk)  # as sent, compressed: Valve adds no content encoding
                     # the name says bz2, but in 2026 Valve sends Zstandard; the first bytes tell which
                     decompressor = decompressor or (
