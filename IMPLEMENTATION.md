@@ -634,7 +634,7 @@ The settings are lines in `.env` beside the Steam key (`settings.py`, written by
 | Look for new games every | `CHECK_SECONDS` | 10 s | the accounts and leagues steps, 10 s to a day |
 | Download replays younger than | `REPLAY_MAX_AGE_DAYS` | 90 days | 1 to 100: Valve keeps replays about 100 days |
 | Main profile | `MAIN_ACCOUNT` | none | the account the site opens with, first in the comparison |
-| Second Steam account | `STEAM_ALT_USER`, `STEAM_ALT_PASSWORD` | none | see Replay ids from Valve; the password is never sent back to the page |
+| Second Steam account | `STEAM_ALT_USER`, `STEAM_ALT_PASSWORD` | none | see Replay ids from Valve; the password is never sent back to the page; only a run from source offers it, since the installed program has neither the script nor Node.js |
 | Dota replay folder | `DOTA_REPLAY_DIR` | Steam's folder | absent: Steam's own folder, empty: none, else that folder |
 | Hidden parts | `HIDDEN` | none | see Design |
 

@@ -257,6 +257,8 @@
         <button class="action">Save</button>
       </span>
     </form>
+    <!-- the installed app cannot run the second account's script (it needs Node.js): only a run from source offers it -->
+    {#if s.start_with_windows === null}
     <form class="row" onsubmit={saveAlt}>
       <span>Second Steam account<small>Asks Valve for replay ids, so fewer replays wait on OpenDota. Use an account of its own, not yours. Its first login needs the Steam Guard code typed once by hand: <code>node --env-file=.env steam/salts.mjs</code> in the program's folder</small></span>
       <span class="stack">
@@ -265,6 +267,7 @@
         <button class="action">Save</button>
       </span>
     </form>
+    {/if}
   </section>
 {:else if shown === 'accounts'}
   <h3>Tracked profiles</h3>
