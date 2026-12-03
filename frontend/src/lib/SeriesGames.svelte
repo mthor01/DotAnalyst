@@ -15,12 +15,14 @@
   let drafts = $state<Map<number, Draft> | null>(null)
   let error = $state('')
   let bans = $state(false)
-  const games = $derived(match.maps.filter((m) => m.match_id))
+  // the games played: Liquipedia may give a game's winner but not its match id, and then it has no draft or link
+  const games = $derived(match.maps.filter((m) => m.match_id || m.winner !== null))
   $effect(() => {
     dialog.showModal()
     dialog.focus()
-    const ids = games.map((g) => `ids=${g.match_id}`).join('&')
-    get<Draft[]>('drafts', ids).then((found) => (drafts = new Map(found.map((d) => [d.match_id, d]))), (e) => (error = e.message))
+    const ids = games.filter((g) => g.match_id).map((g) => `ids=${g.match_id}`).join('&')
+    if (!ids) drafts = new Map() // the server refuses a request for no drafts
+    else get<Draft[]>('drafts', ids).then((found) => (drafts = new Map(found.map((d) => [d.match_id, d]))), (e) => (error = e.message))
   })
 
   /** Which side of the game the series' first team played: by team id, else Liquipedia's side of the map */
@@ -75,15 +77,15 @@
     <p class="muted">The games could not be loaded: {error}</p>
   {:else}
     <ol>
-      {#each games as map, i (map.match_id)}
-        {@const d = drafts?.get(map.match_id!)}
+      {#each games as map, i (i)}
+        {@const d = map.match_id ? drafts?.get(map.match_id) : undefined}
         {@const radiant = firstIsRadiant(d, map.team1side)}
         {@const won = winner(map, d, radiant)}
         {@const picks = d?.picks ? (radiant ? d.picks : [d.picks[1], d.picks[0]]) : null}
         {@const banned = d?.bans ? (radiant ? d.bans : [d.bans[1], d.bans[0]]) : null}
-        {@const href = link(map.match_id!)}
+        {@const href = map.match_id ? link(map.match_id) : undefined}
         <li>
-          <a {href} target={external(href) ? '_blank' : undefined} rel={external(href) ? 'noreferrer' : undefined} title="Game {i + 1}: open the match">
+          <svelte:element this={href ? 'a' : 'div'} class="game" {href} target={href && external(href) ? '_blank' : undefined} rel={href && external(href) ? 'noreferrer' : undefined} title={href ? `Game ${i + 1}: open the match` : `Game ${i + 1}`}>
             {@render badge(won === null ? null : won === 0)}
             {#if picks}{@render heroes(picks[0], false)}{:else}<span class="heroes muted">{drafts ? 'No draft' : '…'}</span>{/if}
             <span class="length">{d?.duration ? clock(d.duration) : won === null && drafts ? 'live' : ''}</span>
@@ -92,7 +94,7 @@
             {#if bans && banned}
               <span></span>{@render heroes(banned[0], true)}<span class="muted length">bans</span>{@render heroes(banned[1], true)}<span></span>
             {/if}
-          </a>
+          </svelte:element>
         </li>
       {/each}
     </ol>
@@ -177,7 +179,7 @@
     margin: 0;
     padding: 6px;
   }
-  li a {
+  .game {
     display: grid;
     grid-template-columns: 24px 1fr 56px 1fr 24px;
     align-items: center;
@@ -188,7 +190,7 @@
     color: inherit;
     text-decoration: none;
   }
-  li a:hover {
+  a.game:hover {
     background: var(--surface);
   }
   .heroes {
@@ -196,8 +198,8 @@
     gap: 3px;
     min-width: 0;
   }
-  li a > .heroes:nth-child(4),
-  li a > .heroes:nth-child(9) {
+  .game > .heroes:nth-child(4),
+  .game > .heroes:nth-child(9) {
     justify-content: flex-end;
   }
   .heroes img {
