@@ -125,6 +125,18 @@ def test_series_scores_and_bo_types():
     assert [s["series_id"] for s in league_page.series(games)] == [501, 502, 503]  # newest first
 
 
+def test_series_of_teams_without_an_id_are_scored_by_name():
+    def game(match_id, radiant, dire, radiant_win):
+        return {"match_id": match_id, "start_time": match_id, "series_id": 7, "series_type": 1,
+                "radiant": league_page.side(0, radiant), "dire": league_page.side(0, dire), "radiant_win": radiant_win}
+    # Team A plays Radiant, then Dire; Team B wins both
+    games = [game(1, "Team A", "Team B", False), game(2, "Team B", "Team A", True), game(3, "Team A", "Team B", None)]
+    [found] = league_page.series(games)
+    assert [t["name"] for t in found["teams"]] == ["Team A", "Team B"] and found["score"] == [0, 2]
+    [single] = league_page.series([{**games[0], "series_id": None}])  # a Bo1: Dire won
+    assert single["score"] == [0, 1]
+
+
 def test_preview_games_stay_out_of_league_matches(session, tmp_path):
     league_page.page(session, client([]), "key", 1002, tmp_path, NOW)
     assert session.scalar(select(func.count()).select_from(LeagueMatch)) == 0

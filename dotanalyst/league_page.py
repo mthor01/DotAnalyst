@@ -62,7 +62,7 @@ def from_stored(m: LeagueMatch, series_of: dict) -> dict:
 
 def series(games: list[dict]) -> list[dict]:
     """The games grouped by series, newest first. The first team is the first game's Radiant; a game without a series
-    id is a series of its own; the score counts the games with a known winner."""
+    id is a series of its own; the score counts the games with a known winner, a team known by its id, else its name."""
     grouped: dict = {}
     for g in sorted(games, key=lambda g: g["start_time"]):
         s = grouped.setdefault(g["series_id"] or f"game {g['match_id']}", {
@@ -72,8 +72,10 @@ def series(games: list[dict]) -> list[dict]:
         s["games"] += 1
         s["last_time"] = g["start_time"]
         if g["radiant_win"] is not None:
-            winner = (g["radiant"] if g["radiant_win"] else g["dire"])["team_id"]
-            s["score"][0 if winner == s["teams"][0]["team_id"] else 1] += 1
+            first = s["teams"][0]
+            by = "team_id" if first["team_id"] else "name"  # an amateur team may have no id: then its name tells
+            first_radiant = g["radiant"][by] == first[by]
+            s["score"][0 if g["radiant_win"] == first_radiant else 1] += 1
     return sorted(grouped.values(), key=lambda s: -s["start_time"])
 
 
