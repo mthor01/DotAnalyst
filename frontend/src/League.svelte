@@ -18,13 +18,20 @@
   let error = $state('')
   $effect(() => {
     page = null
-    get<LeaguePage>(`leagues/${id}/page`).then((found) => ((page = found), (error = '')), (e) => (error = e.message))
+    let current = true // a slower, older request (another league's page) must not overwrite a newer one
+    get<LeaguePage>(`leagues/${id}/page`).then(
+      (found) => current && ((page = found), (error = '')),
+      (e) => current && (error = e.message),
+    )
+    return () => (current = false)
   })
   async function toggle() {
     if (!page) return
+    const asked = id
     try {
       await subscribe(page.league, !page.league.subscribed)
-      page = await get<LeaguePage>(`leagues/${id}/page`) // subscribed, it shows the stored games
+      const found = await get<LeaguePage>(`leagues/${asked}/page`) // subscribed, it shows the stored games
+      if (asked === id) page = found
     } catch (e) {
       error = (e as Error).message
     }
