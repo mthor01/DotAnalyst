@@ -691,7 +691,7 @@ The installed program sets `DOTA_REPLAY_DIR` from the registry's `ReplayDir` whe
 
 ### Start with Windows, tray
 
-The task "Start DotAnalyst with Windows" is ticked by default on a first install, as is "Create a desktop shortcut"; a reinstall offers the choices made last time. It writes the Run value `DotAnalyst` = `"<program>\DotAnalyst.exe" --tray`; unticking it on a reinstall removes the value, and a silent reinstall keeps the earlier choice. Started with `--tray`, the program shows only its tray icon. When the Run value exists, closing the window hides it to the tray (a balloon says so, the first time each run) instead of quitting; left-click or "Open DotAnalyst" shows it, Quit ends the program. Without the Run value, closing the window quits as before.
+The task "Start DotAnalyst with Windows" is ticked by default on a first install, as is "Create a desktop shortcut"; a reinstall offers the choices made last time. It writes the Run value `DotAnalyst` = `"<program>\DotAnalyst.exe" --tray`; unticking it on a reinstall removes the value. A silent reinstall (the in-app update) leaves the value as it is, so a choice made on the Settings page since stays. Started with `--tray`, the program shows only its tray icon. When the Run value exists, closing the window hides it to the tray (a balloon says so, the first time each run) instead of quitting; left-click or "Open DotAnalyst" shows it, Quit ends the program. Without the Run value, closing the window quits as before.
 
 ### Taskbar icon
 

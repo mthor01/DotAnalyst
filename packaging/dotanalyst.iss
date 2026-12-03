@@ -66,7 +66,7 @@ Name: "{autodesktop}\DotAnalyst"; Filename: "{app}\DotAnalyst.exe"; Tasks: deskt
 ; the key with the setup's answers goes with the program; the data folder it names only if the user says so
 Root: HKCU; Subkey: "Software\DotAnalyst"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "DotAnalyst"; \
-  ValueData: """{app}\DotAnalyst.exe"" --tray"; Flags: uninsdeletevalue; Tasks: startup
+  ValueData: """{app}\DotAnalyst.exe"" --tray"; Flags: uninsdeletevalue; Tasks: startup; Check: not WizardSilent
 
 [Run]
 ; not after a silent update: that runs once the window was closed, so the user meant to quit
@@ -303,10 +303,12 @@ begin
   if CurStep <> ssPostInstall then
     Exit;
   RemoveOldVersions;
-  if not WizardIsTaskSelected('startup') then  // unticked on a reinstall: no longer at login
-    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'DotAnalyst');
+  // a silent run (the in-app update) keeps the Run value as it is: the Settings page may have changed it since the
+  // task was last picked, and the exe it names stays where it was
   if WizardSilent then
     Exit;
+  if not WizardIsTaskSelected('startup') then  // unticked on a reinstall: no longer at login
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'DotAnalyst');
   if AskData then
     RegWriteStringValue(HKCU, Key, 'DataDir', DataPage.Values[0]);
   if UseReplays.Checked then
