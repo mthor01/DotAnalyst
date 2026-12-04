@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { clock, type MatchRow } from './lib/api'
+  import { clock, get, type MatchRow } from './lib/api'
   import { heroName, heroPortrait, itemIcon, itemName } from './lib/constants.svelte'
   import Count from './lib/Count.svelte'
   import { MARKS, type Role } from './lib/RoleWheel.svelte'
@@ -99,7 +99,46 @@
   // a click anywhere on the row unfolds it, except on its buttons
   const unfoldRow = (e: MouseEvent, id: number) => !(e.target as Element).closest('a, button') && unfold(id)
   const COLUMNS = 11
+
+  // the same numbers for the pros: each hero in the stored games of your tournaments (queries.pro_heroes)
+  type Pro = { games: number; wins: number; kills: number; deaths: number; assists: number; gpm: number; xpm: number; lh: number; dn: number; items: [number, number][] }
+  let pros = $state<Record<string, Pro>>({})
+  get<Record<string, Pro>>('pros/heroes').then((p) => (pros = p), () => {})
 </script>
+
+{#snippet versus(r: Row)}
+  {@const p = pros[r.hero_id]}
+  {#if p}
+    <table class="versus">
+      <thead><tr><th></th><th class="num">Games</th><th class="num">Won</th><th class="num">K / D / A</th><th class="num">GPM</th><th class="num">XPM</th><th class="num">LH / DN</th></tr></thead>
+      <tbody>
+        {#each [['You', r.games.length, r], ['Pros', p.games, p]] as const as [who, games, x] (who)}
+          <tr>
+            <th>{who}</th>
+            <td class="num">{games}</td>
+            <td class="num">{Math.round((100 * x.wins) / games)}%</td>
+            <td class="num">{x.kills.toFixed(1)} / {x.deaths.toFixed(1)} / {x.assists.toFixed(1)}</td>
+            <td class="num" class:ahead={who === 'You' && x.gpm >= p.gpm}>{Math.round(x.gpm)}</td>
+            <td class="num" class:ahead={who === 'You' && x.xpm >= p.xpm}>{Math.round(x.xpm)}</td>
+            <td class="num">{Math.round(x.lh)} / {Math.round(x.dn)}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    <p class="common">
+      <span class="muted">Pros' most common items</span>
+      {#each p.items as [id, games]}
+        {@const title = `${itemName(id)}: in ${games} of ${p.games} pro games`}
+        <span class="item">
+          {#if itemIcon(id)}<img src={itemIcon(id)} alt={itemName(id)} {title} width="33" height="24" loading="lazy" />{:else}{itemName(id)}{/if}
+          <small>{games}/{p.games}</small>
+        </span>
+      {/each}
+    </p>
+  {:else}
+    <p class="muted">No pro game on {heroName(r.hero_id)} in your tournaments' stored games.</p>
+  {/if}
+{/snippet}
 
 {#snippet header(label: string, key: Key, num = true)}
   <th class:num aria-sort={sort.key === key ? (sort.down ? 'descending' : 'ascending') : undefined}>
@@ -176,6 +215,8 @@
                     </span>
                   {/each}
                 </p>
+                <h4>You and the pros<small class="muted"> in the stored games of your tournaments</small></h4>
+                {@render versus(r)}
                 <Matches given={r.games} />
               </td>
             </tr>
@@ -218,6 +259,26 @@
     gap: 10px 14px;
     max-width: none; /* a row of icons, not reading text: the page's 78ch would wrap it early */
     margin: 0 0 12px;
+  }
+  h4 {
+    margin: 4px 0 6px;
+  }
+  h4 small {
+    font-weight: 400;
+  }
+  .versus {
+    width: auto;
+    margin-bottom: 10px;
+  }
+  .versus th,
+  .versus td {
+    padding: 4px 14px 4px 0;
+  }
+  .versus thead th {
+    position: static; /* the hero table's header stays in view, not this one's */
+  }
+  .ahead {
+    color: var(--good);
   }
   .item {
     display: inline-flex;

@@ -140,6 +140,12 @@ def matches(session: Db, where: Where) -> list[dict]:
     return queries.matches(session, where)
 
 
+@app.get("/api/pros/heroes")
+def pro_heroes(session: Db) -> dict[int, dict]:
+    """Each hero's numbers in the stored league games, for the profile's Heroes tab (queries.pro_heroes)."""
+    return queries.pro_heroes(session)
+
+
 @app.get("/api/matches/{match_id}")
 def match(session: Db, match_id: int) -> dict:
     found = queries.match(session, match_id)

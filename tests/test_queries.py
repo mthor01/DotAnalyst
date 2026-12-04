@@ -602,3 +602,24 @@ def test_tournaments_count_their_games_and_teams(league):
     league.add(League(league_id=99999, name="Cup"))
     league.commit()
     assert [x["league_id"] for x in queries.tournaments(league)] == [99999, 9003, 9002, 9001]  # the seasons stay
+
+
+def test_pro_heroes_average_each_heroes_stats_over_the_stored_league_games(session):
+    from dotanalyst.db import LeagueMatch
+
+    def pro(slot, hero, kills, gpm, items):
+        return {"player_slot": slot, "hero_id": hero, "kills": kills, "deaths": 2, "assists": 4, "gold_per_min": gpm,
+                "xp_per_min": 600, "last_hits": 300, "denies": 10, **{f"item_{i}": v for i, v in enumerate(items)}}  # fmt: skip
+
+    for match_id, radiant_win, players in [
+        (9901, True, [pro(0, 1, 10, 700, [63, 0, 1]), pro(128, 2, 0, 300, [])]),  # hero 1 on the winning side
+        (9902, True, [pro(129, 1, 4, 500, [63, 36])]),  # hero 1 on Dire: a loss
+    ]:
+        session.add(LeagueMatch(match_id=match_id, league_id=9001, start_time=0, radiant_team_id=0, dire_team_id=0,
+                                radiant_win=radiant_win, raw_json={"players": players, "duration": 1800}))  # fmt: skip
+    session.commit()
+    heroes = queries.pro_heroes(session)
+    one = heroes[1]
+    assert (one["games"], one["wins"], one["kills"], one["gpm"], one["lh"]) == (2, 1, 7, 600, 300)
+    assert one["items"] == [[63, 2], [1, 1], [36, 1]]  # most games first, then the order first seen
+    assert heroes[2]["games"] == 1 and 3 not in heroes

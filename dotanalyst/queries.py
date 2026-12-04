@@ -399,6 +399,29 @@ def tournaments(session: Session) -> list[dict]:
     return [{**t, "teams": len(t["teams"])} for t in reversed(found.values())]
 
 
+PRO_ITEMS = 8  # the most common items shown of a hero in pro games
+
+
+def pro_heroes(session: Session) -> dict[int, dict]:
+    """Each hero in the stored league games (the pros of your tournaments): games, wins, the averages of K/D/A, GPM,
+    XPM, last hits and denies, and the items most often in its final six slots ([item, games], most games first)."""
+    sums: dict[int, dict] = {}
+    keys = {"kills": "kills", "deaths": "deaths", "assists": "assists", "gpm": "gold_per_min", "xpm": "xp_per_min",
+            "lh": "last_hits", "dn": "denies"}  # fmt: skip
+    for radiant_win, raw in session.execute(select(LeagueMatch.radiant_win, LeagueMatch.raw_json)):
+        for p in raw.get("players", []):
+            if not p.get("hero_id"):
+                continue
+            h = sums.setdefault(p["hero_id"], {"games": 0, "wins": 0, **dict.fromkeys(keys, 0), "items": Counter()})
+            h["games"] += 1
+            h["wins"] += (p["player_slot"] < 128) == radiant_win
+            for key, field in keys.items():
+                h[key] += p.get(field) or 0
+            h["items"].update({i for i in (p.get(f"item_{n}") for n in range(6)) if i})
+    return {hero: {**h, **{k: h[k] / h["games"] for k in keys}, "items": [list(i) for i in h["items"].most_common(PRO_ITEMS)]}
+            for hero, h in sums.items()}  # fmt: skip
+
+
 def teams(session: Session) -> list[dict]:
     """Every team with a stored league game, by name. A side that played without a team is not one."""
     m = LeagueMatch
