@@ -4,6 +4,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Callable
+from itertools import product
 from math import hypot
 from pathlib import Path
 
@@ -38,6 +39,7 @@ FIGHT_GAP = 15  # seconds without a death that end a fight; also how long before
 FIGHT_DEATHS = 3
 FIGHT_REACH = 127 / 3  # cells: a third of the map; deaths further apart are separate pick-offs, not one fight
 LANING_END = 600
+LANE_SPLIT = {"top": 2, "mid": 1, "bot": 2}  # every team is put in lanes like this: no trilanes, no junglers
 WISDOM_RUNE = 8  # the rune kind in a pick-up message
 # the two wisdom runes, in map cells: where heroes stood picking them up (388 pick-ups in 40 replays). Each side's
 # rune is the one in its half of the map
@@ -509,17 +511,28 @@ def zone(x: float, y: float) -> str | None:
     return "bot" if y < 96 or x > 160 else "jungle"
 
 
+def split(seconds: dict[int, Counter]) -> dict[int, str]:
+    """One team's lanes: of all ways to put its players in LANE_SPLIT, the one where they together spent the most
+    seconds in their own lanes. A support that went from one side lane to the other lands in one of them, not in a
+    trilane."""
+    players = list(seconds)
+    fits = (lanes for lanes in product(LANE_SPLIT, repeat=len(players)) if all(lanes.count(k) <= n for k, n in LANE_SPLIT.items()))
+    best = max(fits, key=lambda lanes: sum(seconds[p][lane] for p, lane in zip(players, lanes)))
+    return dict(zip(players, best))
+
+
 def lanes(log: Log) -> list[dict]:
-    """Lane = where the player spent most of the first ten minutes."""
-    votes = {slot: Counter() for slot in log.player_slot}
+    """Lane = where the player spent the first ten minutes, with each team split 2-1-2 (see split)."""
+    seconds = {slot: Counter() for slot in log.player_slot}
     for (time, slot), e in log.at.items():
-        if 0 <= time <= LANING_END and e.get("x") is not None and slot in votes:
-            votes[slot][zone(e["x"], e["y"])] += 1
-    rows = []
-    for slot, player_slot in sorted(log.player_slot.items()):
-        del votes[slot][None]
-        rows.append({"player_slot": player_slot, "lane": votes[slot].most_common(1)[0][0] if votes[slot] else None})
-    return rows
+        if 0 <= time <= LANING_END and e.get("x") is not None and slot in seconds:
+            seconds[slot][zone(e["x"], e["y"])] += 1
+    for counted in seconds.values():
+        del counted[None]
+    lane = {}
+    for radiant in (True, False):  # a player who never left the base stays without a lane
+        lane |= split({slot: c for slot, c in seconds.items() if c and log.radiant(slot) == radiant})
+    return [{"player_slot": player_slot, "lane": lane.get(slot)} for slot, player_slot in sorted(log.player_slot.items())]
 
 
 def derive(events: list[dict], recipes: dict[str, list[str]] | None = None) -> dict[type, list[dict]]:

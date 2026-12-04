@@ -15,7 +15,7 @@ from dotanalyst.db import (
 )  # fmt: skip
 from dotanalyst.derive import (
     TABLES, WISDOM_SPOTS, Log, derive, fights, positions, read_log, recompute, store_parties, tormentors, wisdom_runes,
-    zone,
+    split, zone,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -247,6 +247,17 @@ def test_lanes(rows):
     assert (lane[DAWNBREAKER], lane[SHADOW_FIEND], lane[PHOENIX], lane[MUERTA]) == ("mid", "mid", "top", "top")
     for team in (range(0, 5), range(128, 133)):
         assert Counter(lane[slot] for slot in team) == {"top": 2, "mid": 1, "bot": 2}
+
+
+def test_split():
+    """A support that spent its time in both side lanes ends up in the one that is short of a player, not in a trilane."""
+    seconds = {
+        1: Counter(bot=590), 2: Counter(bot=560), 3: Counter(mid=600),
+        4: Counter(top=600), 5: Counter(bot=293, top=129, jungle=99, mid=37),
+    }
+    assert split(seconds) == {1: "bot", 2: "bot", 3: "mid", 4: "top", 5: "top"}
+    assert split({1: Counter(jungle=500), 2: Counter(top=300)})[1] in ("top", "mid", "bot")  # a jungler gets a lane too
+    assert split({}) == {}
 
 
 def test_wisdom_runes(rows):

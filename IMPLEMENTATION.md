@@ -22,7 +22,7 @@ All of this is in `dotanalyst/derive.py` and is stored in the derived tables. `d
 
 Read from: the position in every interval from 0:00 to 10:00.
 
-Each second votes for the zone the hero stands in, and the zone with the most votes is the player's lane.
+Each second counts for the zone the hero stands in. Each team is then split 2 top, 1 mid, 2 bot (`LANE_SPLIT`): of the 30 ways to put its five players in these lanes, the one where they together spent the most seconds in their own lane (`derive.split`). A team whose players' most-visited zones are already 2-1-2 keeps exactly those lanes.
 
 | Zone | Where (x, y in map cells) |
 |---|---|
@@ -30,13 +30,13 @@ Each second votes for the zone the hero stands in, and the zone with the most vo
 | Mid | x and y less than 14 apart |
 | Top | Above the diagonal (y > x) and at the map's edge: x below 96 or y above 160 |
 | Bottom | Below the diagonal and at the map's edge: y below 96 or x above 160 |
-| Jungle | Everything else |
+| Jungle | Everything else: counts for no lane |
 
 A player who never left the base has no lane.
 
-Checked: gives a 2-1-2 split for 136 of 140 teams (69 replays, November 2026).
+Why the split: taking each player's most-visited zone on its own gave 3 heroes in one lane for 101 of 6,360 teams (December 2026). In almost all of them the third was a support (3-21 last hits at 10:00) that spent only 30-50% of the ten minutes there, mostly in the other side lane for the rest; and three heroes' gold against two made the lane stats meaningless. With the split, a lane is always 2 against 2 or 1 against 1. Since December 2026: before it, those 101 teams had trilanes and 18 had a jungler.
 
-Known limits: a roaming support gets the zone it spent most seconds in, and "jungle" does not say whose jungle.
+Known limits: a real trilane or jungler is put in a lane anyway (a support moves to the lane it spent its other seconds in); a support that roamed is counted in the side lane where it spent more seconds.
 
 ### Teamfights
 
