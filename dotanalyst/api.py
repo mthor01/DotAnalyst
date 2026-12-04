@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import catalog, derive, explore, league_page, league_stats, load_env, opendota, parser, poll, queries, replay, restart, save_env, settings, update
+from . import catalog, derive, explore, league_page, league_stats, liquipedia, live, load_env, opendota, parser, poll, queries, replay, restart, save_env, settings, update
 from .db import DATA, Ability, Account, Hero, Item, League, LeagueCatalog, open_engine
 from .replay import ReplayError
 from .steam import ANONYMOUS, STEAM_ID_BASE, SteamError, leagues, store_avatars, store_names
@@ -392,6 +392,25 @@ def league(session: Db, league_id: int) -> dict:
         raise HTTPException(422, f"{league_id} is not a league id")
     with httpx.Client() as client:
         return league_page.page(session, client, os.environ.get("STEAM_API_KEY", ""), league_id)
+
+
+@app.get("/api/live/{match_id}")
+def live_game(session: Db, match_id: int) -> dict:
+    """A live league game in detail (live.look), with its teams' logos, its league and the event's stream."""
+    if not (key := os.environ.get("STEAM_API_KEY")):
+        raise HTTPException(503, "STEAM_API_KEY is not set")
+    try:
+        with httpx.Client() as client:
+            game = live.look(client, key, match_id)
+    except SteamError as error:
+        raise HTTPException(502, str(error)) from None
+    if game.get("over"):
+        return game
+    known, row = explore.logos(DATA), session.get(LeagueCatalog, game["league_id"])
+    for s in ("radiant", "dire"):
+        game[s]["logo"] = (known.get(str(game[s]["team_id"])) or {}).get("logo")
+    return {**game, "league_name": row.name if row else None, "subscribed": session.get(League, game["league_id"]) is not None,
+            "stream": (liquipedia.kept(game["league_id"], DATA) or {}).get("stream")}  # fmt: skip
 
 
 MAX_DRAFTS = 7  # one series, Bo7 at most: each game not stored may be one OpenDota call

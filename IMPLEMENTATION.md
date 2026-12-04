@@ -375,6 +375,19 @@ A bracket match with a game played opens a window with its games, in Liquipedia'
 
 While the catalog has the league as live (seen in Steam's live list in the last 15 minutes) and there is a Steam key, each load of its page asks Steam `GetLiveLeagueGames` for the league (one request, not kept): per game the two teams, the series score (`radiant_series_wins`, `dire_series_wins`, 0 when Steam leaves them out), best-of from `series_type`, and the clock and kills when Steam sends a scoreboard. Steam's answer can list other leagues' games; they are left out. A failed request shows no live games.
 
+### Live game (live game page, #live/<match id>)
+
+A live card (Home, Explore, a tournament page) leads to the game's own page. Each card also says **drafting** while Steam's clock stands at 0, shows the **net worth lead** (the sum of each side's `net_worth` in Steam's scoreboard, Radiant minus Dire; a bar from the middle toward the side ahead, full at 20,000) and a **Watch** link: the event's `twitch=` channel from its Liquipedia infobox (any page of the kept structure, the first one found), as `https://www.twitch.tv/<channel>`; no channel, no link.
+
+The page asks `GET /api/live/<match id>` every 15 seconds while it is open; the server asks Steam `GetLiveLeagueGames` for that match at most every 15 seconds (`live.FRESH`) whoever looks, and keeps nothing on disk. It shows:
+- the score in kills, the clock (or Drafting), series, towers and barracks standing (the set bits of `tower_state`, out of 11, and `barracks_state`, out of 6), and Steam's stream delay (`stream_delay_s`): Steam's numbers run that far behind the game, like the stream;
+- per side each player's hero, name (Steam's list of players by account id and side; else the hero's), level, K/D/A, last hits and denies, GPM and XPM, net worth, items, and the seconds until a dead hero respawns;
+- the heroes alive on the minimap, from `position_x`/`position_y` (world units, -16384 to 16384, made map cells by `(p + 16384) / 128`);
+- the net worth lead over time: one point per look whose clock moved on, kept in memory while someone looks (a game not looked at for an hour is forgotten), so the chart starts when the page was first opened;
+- the draft: Steam lists each side's picks and bans but not their order, so it is shown as bans then picks, not turn by turn.
+
+Once Steam no longer lists the game it is over: the page links to its match page when the league is subscribed, else to OpenDota. A failed look keeps showing the last answer.
+
 ### Tournament standings (tournament page)
 
 Every league with games gets a table worked out from its series (`league_stats.standings`): series won and lost, maps won and lost. Order: most series won, fewest series lost, best map difference, then name. A series with no game of known result counts for nobody. Liquipedia's group tables, where it has them, come from its own matches instead (see Liquipedia brackets and groups).

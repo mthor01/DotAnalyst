@@ -2,6 +2,7 @@
   import { get } from './lib/api'
   import Bracket from './lib/Bracket.svelte'
   import Swiss from './lib/Swiss.svelte'
+  import LeadBar from './lib/LeadBar.svelte'
   import SeriesGames from './lib/SeriesGames.svelte'
   import MatchCalendar from './lib/MatchCalendar.svelte'
   import Match from './Match.svelte'
@@ -258,11 +259,13 @@
         <ul class="cards">
           {#each page.live as g (g.match_id)}
             <li class="card match-card">
-              <span class="live">● Live</span>
+              <a class="live" href="#live/{g.match_id}" title="Live stats of this game">● Live</a>
               {@render badge(g.radiant.team_id, g.radiant.name)}
               <span class="vs">{g.series[0]} – {g.series[1]}</span>
               {@render badge(g.dire.team_id, g.dire.name)}
-              <span class="muted">Bo{g.best_of}{g.duration ? ` · ${clock(g.duration)}` : ''}{g.score[0] !== null ? ` · kills ${g.score[0]}–${g.score[1]}` : ''}</span>
+              <span class="muted">Bo{g.best_of}{g.drafting ? ' · drafting' : g.duration ? ` · ${clock(g.duration)}` : ''}{g.score[0] !== null && !g.drafting ? ` · kills ${g.score[0]}–${g.score[1]}` : ''}</span>
+              {#if g.lead !== null}<span class="lead"><LeadBar lead={g.lead} /></span>{/if}
+              {#if lp?.stream}<a href={lp.stream} target="_blank" rel="noreferrer">Watch</a>{/if}
             </li>
           {/each}
         </ul>
@@ -627,6 +630,9 @@
   .live {
     color: var(--good);
     font-weight: 600;
+  }
+  .match-card .lead {
+    flex-basis: 100%;
   }
   h3 {
     margin: 22px 0 8px;

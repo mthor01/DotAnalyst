@@ -76,10 +76,14 @@ export type Liquipedia = {
   brackets: LpBracket[]
   groups: LpGroup[]
   swiss: LpSwiss[]
+  stream?: string | null // the infobox's twitch= channel, for the live games' Watch link
   upcoming: LpMatch[]
   rosters: { name: string; team_id: number; players: { handle: string; role: string | null; sub: boolean }[] }[]
 }
-export type LiveGame = { match_id: number; radiant: Side; dire: Side; series: [number, number]; best_of: number; duration: number | null; score: [number | null, number | null] }
+export type LiveGame = {
+  match_id: number; radiant: Side; dire: Side; series: [number, number]; best_of: number; duration: number | null; score: [number | null, number | null]
+  drafting: boolean; lead: number | null // explore.parse_live: the clock at 0, Radiant's net worth lead
+}
 export type HeroStat = { hero_id: number; picks: number; wins: number; bans: number; contested: number }
 export type PlayerStat = {
   account_id: number; name: string | null; avatar: string | null; team_id: number; games: number; wins: number
@@ -139,7 +143,8 @@ export type ExploreLeague = Omit<CatalogRow, 'league_id'> & { league_id: number 
 export type ExploreTeam = LpOpponent & { logo: string | null }
 export type LiveSeries = {
   league_id: number; match_id: number; radiant: ExploreTeam; dire: ExploreTeam; series: [number, number]; best_of: number
-  duration: number | null; score: [number | null, number | null]
+  duration: number | null; score: [number | null, number | null]; drafting: boolean; lead: number | null
+  stream: string | null // the event's twitch channel on Liquipedia
 }
 export type ExploreMatch = Omit<LpMatch, 'opponents'> & { opponents: [ExploreTeam, ExploreTeam]; league_id: number; league_name?: string }
 export type ExploreAnswer = {

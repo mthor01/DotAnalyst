@@ -9,6 +9,7 @@
   import Queue from './Queue.svelte'
   import Team from './Team.svelte'
   import League from './League.svelte'
+  import Live from './Live.svelte'
   import Tournaments from './Tournaments.svelte'
   import Settings from './Settings.svelte'
   import Setup from './lib/Setup.svelte'
@@ -32,9 +33,10 @@
   const comparePair = $derived(/^compare\/(\d+)\/(\d+)$/.exec(hash)?.slice(1)) // #compare/1/2 compares those two accounts
   const leagueRoute = $derived(/^league\/(\d+)(?:\/(\w+))?$/.exec(hash)) // #league/123[/tab] is one tournament, under Tournaments
   const leagueId = $derived(leagueRoute?.[1])
+  const liveId = $derived(/^live\/(\d+)$/.exec(hash)?.[1]) // #live/123 is one league game being played, under Tournaments
   const tournamentsTab = $derived(/^tournaments\/(\w+)$/.exec(hash)?.[1] ?? '') // #tournaments/teams is its Teams tab
   // the league pages are about other people's games: no account and none of the filters apply
-  const league = $derived(!!teamId || !!leagueId || (!matchId && page === 'tournaments'))
+  const league = $derived(!!teamId || !!leagueId || !!liveId || (!matchId && page === 'tournaments'))
   let accounts = $state<Account[]>([])
   // while the tour runs and no other profile is tracked, its example player joins the comparison, untracked, so the
   // comparison has someone beside the main profile (it picks the next account in the list)
@@ -219,7 +221,7 @@
     <h1><a class="brand" href="#profile" onclick={toMain}><img src="/logo.png" alt="DotAnalyst" width="209" height="32" /></a></h1>
     <nav aria-label="Pages">
       {#each NAV as id}
-        <a href="#{id}" data-block={id} aria-current={(teamId || leagueId ? id === 'tournaments' : !matchId && page === id) ? 'page' : undefined}>{PAGES[id]}</a>
+        <a href="#{id}" data-block={id} aria-current={(teamId || leagueId || liveId ? id === 'tournaments' : !matchId && page === id) ? 'page' : undefined}>{PAGES[id]}</a>
       {/each}
     </nav>
     <div class="side">
@@ -331,6 +333,8 @@
     <p class="error" role="alert">Could not reach the API: {error}</p>
   {:else if matchId}
     <Match id={matchId} tab={matchRoute?.[2] ?? ''} />
+  {:else if liveId}
+    <Live id={liveId} />
   {:else if leagueId}
     <League id={leagueId} tab={leagueRoute?.[2] ?? ''} />
   {:else if teamId}

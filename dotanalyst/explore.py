@@ -35,8 +35,8 @@ def _write(path: Path, found: dict) -> None:
 
 
 def parse_live(games: list[dict]) -> list[dict]:
-    """Steam's live league games: league, teams with their Steam logo id, series score, and the clock and kills when
-    Steam sends them."""
+    """Steam's live league games: league, teams with their Steam logo id, series score, and the clock, kills, net
+    worth lead and whether it is still in its draft (the clock at 0) when Steam sends them."""
     found = []
     for g in games:
         board = g.get("scoreboard") or {}
@@ -50,8 +50,15 @@ def parse_live(games: list[dict]) -> list[dict]:
             "series": [g.get("radiant_series_wins") or 0, g.get("dire_series_wins") or 0],
             "best_of": BEST_OF.get(g.get("series_type") or 0, 1), "duration": board.get("duration"),
             "score": [(board.get("radiant") or {}).get("score"), (board.get("dire") or {}).get("score")],
+            "drafting": board.get("duration") == 0, "lead": lead(board),
         })  # fmt: skip
     return found
+
+
+def lead(board: dict) -> int | None:
+    """Radiant's net worth lead (negative: Dire's) from a live scoreboard; None before Steam sends the players'."""
+    worth = [sum(p.get("net_worth") or 0 for p in (board.get(s) or {}).get("players") or []) for s in ("radiant", "dire")]
+    return worth[0] - worth[1] if any(worth) else None
 
 
 def keep_live(games: list[dict], data: Path, now: float) -> None:
@@ -354,6 +361,7 @@ def _live(data: Path, now: float, known: dict, league, only: set[int] | None = N
         r = league(g["league_id"])
         for s in ("radiant", "dire"):
             g[s]["logo"] = (known.get(str(g[s]["team_id"])) or {}).get("logo")
+        g["stream"] = (liquipedia.kept(g["league_id"], data) or {}).get("stream")
         live.append((rank(r), g))
     return [g for _, g in sorted(live, key=lambda x: (*x[0], -(x[1]["duration"] or 0)))]
 

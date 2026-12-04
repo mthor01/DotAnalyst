@@ -21,6 +21,10 @@ def names(m: dict) -> list:
     return [o["name"] if isinstance(o, dict) else o for o in m["opponents"]]
 
 
+def test_the_event_pages_twitch_channel_is_its_stream(found):
+    assert found["stream"] == "https://www.twitch.tv/Some%20Stream"
+
+
 def test_params_respect_nested_braces():
     p = lp.params("Match|date=X {{Abbr/CET}}|map1={{Map|winner=1}}|a=b|[[Link|text]]")
     assert set(p) == {"date", "map1", "a", "1"}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { clock } from './api'
+  import LeadBar from './LeadBar.svelte'
   import SeriesGames from './SeriesGames.svelte'
   import type { ExploreLeague, ExploreMatch, ExploreTeam, LiveSeries } from './leagues'
 
@@ -70,7 +71,7 @@
     <ul class="live">
       {#each live as g (g.match_id)}
         <li>
-          <a href="#league/{g.league_id}">
+          <a href="#live/{g.match_id}" title="Live stats of this game">
             <span class="league"><span class="dot-live"></span>{leagueName(g.league_id, `League ${g.league_id}`)}</span>
             <span class="versus">
               <!-- Steam sends no team for a side of players who are no registered team (pickup and lobby leagues) -->
@@ -78,10 +79,12 @@
               <strong class="score">{g.series[0]} : {g.series[1]}</strong>
               {@render team({ ...g.dire, name: g.dire.name ?? 'Dire' })}
             </span>
+            {#if g.lead !== null}<LeadBar lead={g.lead} />{/if}
             <span class="muted small">
-              Bo{g.best_of}{#if g.duration !== null}, game {g.series[0] + g.series[1] + 1} at {clock(Math.floor(g.duration))}{/if}{#if g.score[0] !== null}, kills {g.score[0]} – {g.score[1]}{/if}
+              Bo{g.best_of}, game {g.series[0] + g.series[1] + 1}{#if g.drafting}, drafting{:else if g.duration !== null} at {clock(Math.floor(g.duration))}{/if}{#if g.score[0] !== null && !g.drafting}, kills {g.score[0]} – {g.score[1]}{/if}
             </span>
           </a>
+          {#if g.stream}<a class="watch" href={g.stream} target="_blank" rel="noreferrer">Watch</a>{/if}
         </li>
       {/each}
     </ul>
@@ -178,8 +181,23 @@
     color: var(--text);
     text-decoration: none;
   }
+  .live li {
+    position: relative;
+  }
   .live a:hover {
     background: var(--raised);
+  }
+  /* the stream, beside the card's own link to the game's page */
+  .live a.watch {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    padding: 2px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-2);
+    text-decoration: underline;
+    background: transparent;
   }
   .league {
     display: flex;

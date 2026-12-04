@@ -5,6 +5,7 @@ rosters (`{{TeamParticipants}}`). Pure functions over wikitext; liquipedia.py fe
 groups in IMPLEMENTATION.md."""
 import calendar
 import re
+from urllib.parse import quote
 
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 HEADING = re.compile(r"^(={2,6})\s*(.+?)\s*\1\s*$", re.M)
@@ -432,6 +433,9 @@ def structure(pages: dict[str, str], layouts: dict[str, list[dict]], now: float)
     finals = [b.pop("final") for b in found["brackets"] if b.get("final")]
     found["final"] = max(enumerate(finals), key=lambda f: (f[1]["time"] or 0, f[0]))[1] if finals else None
     found["winner"] = winner(pages) or (decide(found["final"], []) if found["final"] else None)
+    # the event's own stream, the infobox's twitch= channel, for the live games' Watch link
+    channel = next((c[1].strip() for t in texts.values() if (c := re.search(r"^\|\s*twitch\s*=([^\n|}]*)", t, re.M))), "")
+    found["stream"] = f"https://www.twitch.tv/{quote(channel)}" if channel else None
     return found
 
 
