@@ -187,7 +187,7 @@ def test_answer_sections(session, tmp_path):
     assert a["soon"] == [1003]
     assert a["finished"] == [{"league_id": 1004, "winner": {"name": "team a", "logo": "a.png"}}]
     assert {c["league_id"] for c in a["calendar"]} == {1001, 1002, 1003, 1004}
-    assert a["big"][:2] == [1001, 1004]
+    assert a["big"][:2] == [1001, 1002]  # 1004 is over by its end date: finished, not among the biggest
     leagues = a["leagues"]
     assert {1001, 1002, 1003, 1004, 1006, 1007} <= {int(k) for k in leagues}
     assert (leagues["1001"]["region"], leagues["1001"]["online"], leagues["1002"]["online"]) == ("Europe", True, False)

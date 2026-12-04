@@ -151,6 +151,11 @@ def last_game(row: LeagueCatalog) -> int | None:
 def status(row: LeagueCatalog, now: float) -> str:
     if row.live_seen and now - row.live_seen <= LIVE_MINUTES * 60:
         return "live"
+    end = day_end(row.end_date)
+    if end is not None and end < now:  # Liquipedia says it is over, whatever its last game
+        return "finished"
+    if not row.last_game and (day_end(row.start_date) or 0) - 86399 > now:  # not begun: no status yet
+        return "unknown"
     last = last_game(row)
     if last is None:
         return "unknown"

@@ -98,6 +98,19 @@ def test_status_uses_the_games_else_liquipedias_end_date(session):
     assert catalog.status(cup, NOW) == "unknown"
 
 
+def test_status_is_finished_once_liquipedias_end_date_passed_even_with_recent_games(session):
+    cup = LeagueCatalog(league_id=7, name="Cup", last_game=NOW - DAY, end_date="2020-01-05")
+    assert catalog.status(cup, NOW) == "finished"  # not active for 30 days after its final
+
+
+def test_a_league_that_has_not_started_is_not_active_nor_among_the_biggest(session):
+    soon = LeagueCatalog(league_id=8, name="Soon", lp_tier=1, prize_usd=10**6, start_date="2099-02-16", end_date="2099-02-28")
+    session.add(soon)
+    session.commit()
+    assert catalog.status(soon, NOW) == "unknown"
+    assert 8 not in names(catalog.explore(session, NOW)["big"])
+
+
 def names(rows: list[dict]) -> list[int]:
     return [r["league_id"] for r in rows]
 
