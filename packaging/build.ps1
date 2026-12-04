@@ -15,6 +15,8 @@ if ($LASTEXITCODE) { throw "parser build failed" }
 Push-Location frontend
 npm.cmd ci
 if ($LASTEXITCODE) { throw "npm ci failed" }
+npm.cmd run check  # vite build drops the types unchecked: svelte-check checks them, .svelte files included
+if ($LASTEXITCODE) { throw "the site's type check failed" }
 npm.cmd run build
 if ($LASTEXITCODE) { throw "site build failed" }
 Pop-Location

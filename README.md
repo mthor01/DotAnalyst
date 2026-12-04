@@ -66,6 +66,7 @@ The setup is written for Windows; every command runs in PowerShell, in the repo 
    npm.cmd run build
    cd ..
    ```
+   After changing the site, `npm.cmd run check` checks its types (the release build stops on any error or warning).
 6. Start it at <http://127.0.0.1:8000>. While it runs it checks every minute for new matches and downloads and parses their replays.
    ```powershell
    uv run uvicorn dotanalyst.api:app
