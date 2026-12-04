@@ -48,7 +48,7 @@
     onpick,
   }: { games: Game[]; none: string; zoomed?: Game[]; picked?: Role[]; onpick?: (roles: Role[]) => void } = $props()
 
-  const ROLES = new Map<Role, { title: string; color: string }>([
+  const ROLES = $derived(new Map<Role, { title: string; color: string }>([
     [1, { title: 'Pos 1 (carry)', color: 'series-1' }],
     [2, { title: 'Pos 2 (mid)', color: 'series-2' }],
     [3, { title: 'Pos 3 (offlane)', color: 'series-4' }],
@@ -59,7 +59,7 @@
     ['off', { title: 'Off lane', color: 'series-4' }],
     ['jungle', { title: 'Jungle', color: 'series-3' }],
     ['none', { title: none, color: 'axis' }],
-  ])
+  ])) // derived: `none` is a prop that can change
   const point = (r: number, turn: number) => `${r * Math.sin(2 * Math.PI * turn)} ${-r * Math.cos(2 * Math.PI * turn)}`
   /** A ring segment between two radii, clockwise from the top. */
   function segment(inner: number, outer: number, from: number, to: number): string {
@@ -86,7 +86,7 @@
   let own = $state<Role[]>([]) // what a click picked, when no one outside keeps it (team pages)
   const chosen = $derived(onpick ? picked : own)
   const pick = (roles: Role[]) => (onpick ? onpick(roles) : (own = roles))
-  const KEYS = [...ROLES.keys()]
+  const KEYS = $derived([...ROLES.keys()])
   /** Each role's share of the middle ring with `roles` picked, in the order of ROLES; picked roles without games show all. */
   function sizes(roles: Role[]): number[] {
     const counts = KEYS.map((id) => (roles.length && !roles.includes(id) ? 0 : games.filter((g) => g.role === id).length))

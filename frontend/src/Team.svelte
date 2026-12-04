@@ -566,8 +566,7 @@
   .lane {
     padding: 14px;
   }
-  .lane h3,
-  .more h3 {
+  .lane h3 {
     margin: 0 0 10px;
     font-size: 15px;
   }

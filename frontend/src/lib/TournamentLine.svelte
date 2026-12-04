@@ -67,9 +67,6 @@
     border-left: 3px solid var(--tier);
     position: relative;
   }
-  li + li {
-    border-top: 1px solid var(--border);
-  }
   .headline {
     display: flex;
     align-items: baseline;

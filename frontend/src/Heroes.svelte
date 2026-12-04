@@ -3,7 +3,7 @@
   import { clock, type MatchRow } from './lib/api'
   import { heroName, heroPortrait, itemIcon, itemName } from './lib/constants.svelte'
   import Count from './lib/Count.svelte'
-  import { MARKS } from './lib/RoleWheel.svelte'
+  import { MARKS, type Role } from './lib/RoleWheel.svelte'
   import WinRate from './lib/WinRate.svelte'
   import Matches from './Matches.svelte'
 
@@ -92,7 +92,7 @@
     if (days < 30) return `${days} days ago`
     return new Date(seconds * 1000).toLocaleDateString('en-GB', { dateStyle: 'medium' })
   }
-  const role = (position: number) => `Pos ${position} (${MARKS.get(position)!.replace('-', ' ')})`
+  const role = (position: number) => `Pos ${position} (${MARKS.get(position as Role)!.replace('-', ' ')})`
 
   let unfolded = $state<number[]>(untrack(() => (open ? [open] : [])))
   const unfold = (id: number) => (unfolded = unfolded.includes(id) ? unfolded.filter((o) => o !== id) : [...unfolded, id])
@@ -151,7 +151,7 @@
             <td class="roles">
               {#each r.positions as [position, games]}
                 {@const title = `${role(position)}: ${games} ${games === 1 ? 'game' : 'games'}`}
-                <img src="/roles/{MARKS.get(position)}.png" alt={title} {title} width="18" height="18" />
+                <img src="/roles/{MARKS.get(position as Role)}.png" alt={title} {title} width="18" height="18" />
               {/each}
             </td>
             <td><Count games={r.games.length} max={most} /></td>

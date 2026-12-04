@@ -44,7 +44,10 @@
 
   // ---- the first PAGE rows, more on asking; a new set of matches starts over
   const PAGE = 50
-  let limit = $derived.by(() => (rows, PAGE))
+  let limit = $derived.by(() => {
+    void rows // read, so a new set of matches starts over
+    return PAGE
+  })
   const shown = $derived(sorted.slice(0, limit))
 
   // ---- in date order the rows fall under a header per day, with the day's wins and losses (of all its matches);
@@ -136,7 +139,7 @@
             </td>
             <td class="hero">
               <Hero id={r.hero_id} />
-              {#if MARKS.has(r.position)}
+              {#if r.position && MARKS.has(r.position)}
                 {@const title = `Pos ${r.position} (${MARKS.get(r.position)!.replace('-', ' ')})`}
                 <img class="role" src="/roles/{MARKS.get(r.position)}.png" alt={title} {title} width="18" height="18" />
               {/if}
