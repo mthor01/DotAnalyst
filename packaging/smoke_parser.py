@@ -3,37 +3,44 @@ and that it has every event the stats are worked out from (replay.lacking).
 uv run python packaging/smoke_parser.py [<match_id>.dem]. Without a file it takes a recent pro match's replay from
 OpenDota, which is what the release workflow does before it publishes a parser. Exits with NO_REPLAY when OpenDota
 gives no replay: that says nothing about the parser, so the release workflow publishes anyway, with a warning."""
-import bz2
 import sys
+import tempfile
 from pathlib import Path
 
 import httpx
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from dotanalyst import parser  # noqa: E402
-from dotanalyst.replay import PARSER_URL, epilogue_match_id, lacking  # noqa: E402
+from dotanalyst.replay import PARSER_URL, ReplayError, download_replay, epilogue_match_id, lacking  # noqa: E402
 
 NO_REPLAY = 2
 
 
-def pro_replay(client: httpx.Client) -> tuple[int, bytes] | None:
+def pro_replay(client: httpx.Client, folder: Path) -> tuple[int, bytes] | None:
+    """A recent pro match's replay, downloaded as the app downloads one (download_replay: Valve sends Zstandard under
+    the name .dem.bz2, and bz2 alone left every release unchecked until December 2026)."""
     try:
         # the newest have no replay yet, so look a little further back
-        for match in client.get("https://api.opendota.com/api/proMatches").raise_for_status().json()[5:15]:
-            url = client.get(f"https://api.opendota.com/api/matches/{match['match_id']}").json().get("replay_url")
-            replay = url and client.get(url, timeout=300)
-            if replay and replay.status_code == 200:
-                return match["match_id"], bz2.decompress(replay.content)
-    except (httpx.HTTPError, ValueError, KeyError, TypeError, OSError) as error:  # down, an error page, a cut-off replay
+        matches = client.get("https://api.opendota.com/api/proMatches").raise_for_status().json()[5:15]
+    except (httpx.HTTPError, ValueError) as error:  # down, or an error page
         print(f"OpenDota: {error!r}")
+        return None
+    for match in matches:
+        dem = folder / f"{match['match_id']}.dem"
+        try:
+            url = client.get(f"https://api.opendota.com/api/matches/{match['match_id']}").json().get("replay_url")
+            if url and download_replay(url, dem, client):
+                return match["match_id"], dem.read_bytes()
+        except (httpx.HTTPError, ValueError, ReplayError, OSError) as error:  # a cut-off replay: the next may do
+            print(f"match {match['match_id']}: {error!r}")
     return None
 
 
-with httpx.Client(follow_redirects=True, timeout=30) as client:
+with httpx.Client(follow_redirects=True, timeout=30) as client, tempfile.TemporaryDirectory() as folder:
     if len(sys.argv) > 1:
         dem = Path(sys.argv[1])
         match_id, replay = int(dem.stem), dem.read_bytes()
-    elif found := pro_replay(client):
+    elif found := pro_replay(client, Path(folder)):
         match_id, replay = found
     else:
         print("no recent pro replay to check the parser with")
