@@ -73,12 +73,12 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       # the parser is built from source each time; kept are what that downloads. JDK and Maven (build	ools) for a
       # month only: the JDK's runtime goes into the setup, so it must not miss Java's security updates for long
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         if: steps.check.outputs.new == 'true'
         with:
           path: build/tools
           key: parser-tools-${{ steps.check.outputs.month }}-${{ hashFiles('packaging/build_parser.ps1') }}
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         if: steps.check.outputs.new == 'true'
         with:
           path: ~/.m2/repository
