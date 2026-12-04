@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FollowTeam from './lib/FollowTeam.svelte'
   import About from './lib/About.svelte'
   import { RECENT_GAMES, clock, get, percent, sortedBy, type TeamDetail, type TeamHero } from './lib/api'
   import { heroIcon, heroName } from './lib/constants.svelte'
@@ -143,6 +144,7 @@
   <h2 class="name">
     {#if team.logo}<img src={team.logo} alt="" width="40" height="40" />{/if}
     {team.name || `Team ${team.team_id}`}
+    <FollowTeam teamId={team.team_id} name={team.name || `Team ${team.team_id}`} />
   </h2>
   {#if !games}
     <p class="muted">No league games of theirs in this season and time frame. <a href="#tournaments/teams">All teams</a></p>

@@ -3,10 +3,11 @@ recent pro games, team logos) and the answer built from that, the catalog and th
 itself never asks anyone: see Explore in IMPLEMENTATION.md."""
 import json
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 import httpx
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, case, or_, select
 from sqlalchemy.orm import Session
 
 from . import catalog, liquipedia, lp_structure, steam
@@ -317,10 +318,10 @@ def answer(session: Session, data: Path, now: float | None = None) -> dict:
 HOME_DAYS = 7  # Home's upcoming matches and results: this many days ahead and back
 
 
-def home(session: Session, data: Path, now: float | None = None) -> dict:
+def home(session: Session, data: Path, now: float | None = None, followed: Iterable[int] = ()) -> dict:
     """GET /api/home: Explore of your tournaments, from what is kept only. Their live games, their Liquipedia matches of
-    the next HOME_DAYS, the series of their stored games of the last HOME_DAYS, and the tournaments themselves (mine),
-    live first, then by last game."""
+    the next HOME_DAYS, the series of their stored games of the last HOME_DAYS, the tournaments themselves (mine),
+    live first, then by last game, and your teams (`followed`, _teams)."""
     now = now or time.time()
     names = dict(session.execute(select(League.league_id, League.name)).all())
     # a league subscribed by id that no list has gets a row of its name only
@@ -336,10 +337,50 @@ def home(session: Session, data: Path, now: float | None = None) -> dict:
         "series_id": m.raw_json.get("series_id"), "series_type": m.raw_json.get("series_type"),
     } for m in stored]  # fmt: skip
     mine = sorted(rows.values(), key=lambda r: (catalog.status(r, now) != "live", -(r.last_game or 0), r.name))
+    teams = _teams(session, data, now, list(followed), known, [r for r in rows.values() if r.lp_page])
+    for t in teams:  # the tournament pages they link to
+        for m in (t["next"], t["last"]):
+            if m and m["league_id"] not in rows and (r := session.get(LeagueCatalog, m["league_id"])) is not None:
+                rows[m["league_id"]] = r
     return {
         "leagues": _rows(rows, now, set(names)), "live": live, "upcoming": upcoming,
-        "results": _with_logos(series_of(games, now)[:SHOWN], known), "mine": [r.league_id for r in mine],
+        "results": _with_logos(series_of(games, now)[:SHOWN], known), "mine": [r.league_id for r in mine], "teams": teams,
     }  # fmt: skip
+
+
+def _teams(session: Session, data: Path, now: float, followed: list[int], known: dict, mine: list[LeagueCatalog]) -> list[dict]:
+    """Home's Your teams, in the order followed: each team's name and logo, its live game (any league's), its next
+    Liquipedia match within HOME_DAYS (Explore's tournaments and yours) and its last finished series within HOME_DAYS
+    (OpenDota's recent pro games and the stored ones)."""
+    if not followed:
+        return []
+    live = _live(data, now, known, lambda i: session.get(LeagueCatalog, i))
+    rows = {r.league_id: r for r in tournaments(session, now) + mine}
+    ahead = _upcoming(session, list(rows.values()), data, now, HOME_DAYS * 24, _by_name(known), limit=None)
+    stored = session.scalars(select(LeagueMatch).where(LeagueMatch.start_time >= now - HOME_DAYS * 86400, or_(
+        LeagueMatch.radiant_team_id.in_(followed), LeagueMatch.dire_team_id.in_(followed))))  # fmt: skip
+    games = {g["match_id"]: g for g in (_read(data / "explore" / "results.json") or {}).get("games", [])}
+    for m in stored:
+        games.setdefault(m.match_id, {
+            "match_id": m.match_id, "start_time": m.start_time, "duration": m.raw_json.get("duration"), "leagueid": m.league_id,
+            "radiant_team_id": m.radiant_team_id, "radiant_name": m.radiant_name, "dire_team_id": m.dire_team_id,
+            "dire_name": m.dire_name, "radiant_win": m.radiant_win, "series_id": m.raw_json.get("series_id"),
+            "series_type": m.raw_json.get("series_type"),
+        })  # fmt: skip
+    results = _with_logos(series_of(list(games.values()), now), known)
+    plays = lambda m, t: t in (o["team_id"] for o in m["opponents"])  # noqa: E731
+    found = []
+    for t in followed:
+        name = (known.get(str(t)) or {}).get("name") or session.scalar(
+            select(case((LeagueMatch.radiant_team_id == t, LeagueMatch.radiant_name), else_=LeagueMatch.dire_name))
+            .where(or_(LeagueMatch.radiant_team_id == t, LeagueMatch.dire_team_id == t))
+            .order_by(LeagueMatch.start_time.desc()).limit(1))  # fmt: skip
+        found.append({
+            "team_id": t, "name": name, "logo": (known.get(str(t)) or {}).get("logo"),
+            "live": next((g["match_id"] for g in live if t in (g["radiant"]["team_id"], g["dire"]["team_id"])), None),
+            "next": next((m for m in ahead if plays(m, t)), None), "last": next((s for s in results if plays(s, t)), None),
+        })  # fmt: skip
+    return found
 
 
 def _by_name(known: dict) -> dict[str, tuple[int, str]]:
@@ -366,9 +407,11 @@ def _live(data: Path, now: float, known: dict, league, only: set[int] | None = N
     return [g for _, g in sorted(live, key=lambda x: (*x[0], -(x[1]["duration"] or 0)))]
 
 
-def _upcoming(session: Session, rows: list[LeagueCatalog], data: Path, now: float, hours: int, by_name: dict) -> list[dict]:
+def _upcoming(
+    session: Session, rows: list[LeagueCatalog], data: Path, now: float, hours: int, by_name: dict, limit: int | None = SHOWN,
+) -> list[dict]:  # fmt: skip
     """The kept Liquipedia matches of these tournaments starting within `hours`, both teams named, soonest first, at
-    most SHOWN; a team's logo found by its name; each with its stage and both teams' records in it (lp_structure.records,
+    most `limit`; a team's logo found by its name; each with its stage and both teams' records in it (lp_structure.records,
     from the league's games we know)."""
     found = []
     for r in rows:
@@ -386,7 +429,7 @@ def _upcoming(session: Session, rows: list[LeagueCatalog], data: Path, now: floa
             teams = [by_name.get(n.lower(), (0, None)) for n in names]
             found.append({**m, "league_id": r.league_id,
                           "opponents": [{"name": n, "team_id": t, "logo": logo} for n, (t, logo) in zip(names, teams)]})  # fmt: skip
-    return sorted(found, key=lambda m: m["time"])[:SHOWN]
+    return sorted(found, key=lambda m: m["time"])[:limit]
 
 
 def _with_logos(series: list[dict], known: dict) -> list[dict]:

@@ -175,6 +175,26 @@ def test_live_step_records_the_live_leagues(session, monkeypatch, tmp_path):
     assert poll.live_step(session, httpx.Client(transport=httpx.MockTransport(answer)), poll.Setup("", None, tmp_path)) == 0
 
 
+def test_live_step_tells_of_a_followed_teams_game_once_unless_turned_off(session, monkeypatch, tmp_path):
+    from dotanalyst import poll, steam
+
+    monkeypatch.setattr(steam, "PAUSE", 0)
+    monkeypatch.setattr(poll, "TOLD", set())
+    told: list[str] = []
+    monkeypatch.setattr(poll, "notify", told.append)
+    monkeypatch.setenv("FOLLOWED_TEAMS", "3002")
+    monkeypatch.setenv("NOTIFY_LIVE", "1")
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=(FIXTURES / "steam_live.json").read_bytes())))
+    setup = poll.Setup("key", None, tmp_path)
+    poll.live_step(session, client, setup)
+    poll.live_step(session, client, setup)  # the same game: told once
+    assert told == ["Team A vs Team B is live, game 2"]
+    monkeypatch.setattr(poll, "TOLD", set())
+    monkeypatch.setenv("NOTIFY_LIVE", "0")
+    poll.live_step(session, client, setup)
+    assert len(told) == 1
+
+
 def test_new_steps_wait_their_own_interval():
     from dotanalyst import poll
 

@@ -305,8 +305,11 @@ Explore of your tournaments, from what is kept only (`GET /api/home`, `explore.h
 - **Coming up in the next 7 days** (`HOME_DAYS`): the Liquipedia upcoming matches of your tournaments that have a page (their structures are kept, see Explore), both teams named, soonest first, at most 20. A tournament without a Liquipedia page lists none.
 - **Recent results**: your tournaments' stored games of the last 7 days as series, by the rules of Explore's Recent results, newest first, at most 20. Steam's game details have no series; the league sync keeps the series id and type of its history list with each new game (`series_id`, `series_type` in `raw_json`). A game stored before that has neither: the same two teams within 6 hours are one series of a length not known, shown once its last game ended over 3 hours ago.
 - **Your tournaments**, beside the matches: a row each, live first, then by last game; its button subscribes and unsubscribes.
+- **Your teams**, under them: the teams followed with Follow on a team page or in Teams (`FOLLOWED_TEAMS` in .env, team ids in the order followed), each with its name and logo (`team_logos.json`, else its name in its newest stored game), a Live link while one of its games is in the kept live games (any league's), its **next** match (the first upcoming Liquipedia match of the next 7 days it plays, from Explore's tournaments and yours, matched by team id through the logos' names) and its **last** series (the newest finished series of the last 7 days it played, from OpenDota's recent pro games and the stored games, won or lost and the score).
 
-Each is a block that can be hidden in Settings. With no tournament subscribed, Home points to its search and to Explore.
+Each is a block that can be hidden in Settings. With no tournament subscribed and no team followed, Home points to its search and to Explore.
+
+When a followed team's game shows up in the `live` step's look at Steam (every 5 minutes, so up to 5 minutes late), the tray icon says so once per game (`poll.tell_followed`: "OG vs Team Liquid is live, game 2"), unless Settings turned it off (`NOTIFY_LIVE`, on by default). The games told of are kept in memory: after a restart a game still running is told of again. A game seen while turned off is not told of when it is turned on. Only the app running in the tray shows them: run from source or with its window only, there is no tray icon.
 
 ### Explore (Tournaments page)
 
@@ -643,6 +646,7 @@ The settings are lines in `.env` beside the Steam key (`settings.py`, written by
 | Setting | In `.env` | Default | What it changes |
 |---|---|---|---|
 | Automatic updates | `AUTO_UPDATE` | on | see Updates |
+| Tell when a followed team plays | `NOTIFY_LIVE` | on | a tray message when a followed team's game goes live, see Home (Tournaments page) |
 | Download speed cap | `DOWNLOAD_LIMIT_KBPS` | 0, no cap | KB per second over all replay downloads together |
 | Pause fetching | `POLL_PAUSED` | off | every poll step only waits; Check for new games still works |
 | Look for new games every | `CHECK_SECONDS` | 10 s | the accounts and leagues steps, 10 s to a day |

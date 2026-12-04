@@ -374,7 +374,7 @@ def explore_page(session: Db) -> dict:
 @app.get("/api/home")
 def home_page(session: Db) -> dict:
     """Home: your tournaments, their live games, upcoming matches and recent results, from what is kept (explore.py)."""
-    return explore.home(session, DATA)
+    return explore.home(session, DATA, followed=settings.followed_teams())
 
 
 @app.get("/api/teams/{a}/vs/{b}")

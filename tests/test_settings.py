@@ -18,7 +18,7 @@ from dotanalyst.replay import Throttle
 
 DAY = 86400
 VARIABLES = ["DOWNLOAD_LIMIT_KBPS", "CHECK_SECONDS", "REPLAY_MAX_AGE_DAYS", "AUTO_UPDATE", "POLL_PAUSED", "MAIN_ACCOUNT",
-             "STEAM_ALT_USER", "STEAM_ALT_PASSWORD", "HIDDEN", "DOTA_REPLAY_DIR"]  # fmt: skip
+             "STEAM_ALT_USER", "STEAM_ALT_PASSWORD", "HIDDEN", "DOTA_REPLAY_DIR", "FOLLOWED_TEAMS", "NOTIFY_LIVE"]  # fmt: skip
 
 
 @pytest.fixture(autouse=True)
@@ -44,6 +44,12 @@ def add_match(session: Session, match_id: int, age_days: float, state: str = "pa
     session.commit()
 
 
+def test_followed_teams_and_their_notifications():
+    assert settings.flag("notify_live") and settings.followed_teams() == []  # on by default, nobody followed
+    settings.change("followed_teams", "2586976,15")
+    assert settings.followed_teams() == [2586976, 15]
+
+
 def test_unset_or_broken_values_count_as_the_defaults(monkeypatch):
     assert settings.number("max_age_days") == 90 and settings.number("download_limit") == 0
     assert settings.flag("auto_update") and not settings.flag("paused")
@@ -56,7 +62,7 @@ def test_unset_or_broken_values_count_as_the_defaults(monkeypatch):
     "name, value",
     [("max_age_days", 101), ("max_age_days", "30"), ("download_limit", -1), ("paused", 1), ("hidden", "Profile.laning"),
      ("hidden", "a,,b"), ("alt_password", "x\nAUTO_UPDATE=0"), ("main_account", "12a"), ("replay_dir", "no such folder"),
-     ("start_with_windows", True), ("colour", "red")],
+     ("start_with_windows", True), ("colour", "red"), ("followed_teams", "12,x"), ("notify_live", "yes")],
 )  # fmt: skip
 def test_values_a_setting_does_not_take_are_refused(name, value):
     with pytest.raises(ValueError):

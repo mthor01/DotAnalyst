@@ -3,6 +3,7 @@ import os
 import threading
 import time
 from collections import Counter, deque
+from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
@@ -368,7 +369,23 @@ def live_step(session: Session, client: httpx.Client, setup: Setup) -> int:
     games, now = call(client, setup.key, LIVE).get("games", []), time.time()
     explore.keep_live(games, setup.data, now)  # Explore's Live now
     explore.live_logos(client, setup.key, explore.parse_live(games), setup.data)
+    tell_followed(explore.parse_live(games))
     return catalog.record_live(session, games, now)
+
+
+notify: Callable[[str], None] | None = None  # the desktop app's tray message (app.py); none from source
+TOLD: set[int] = set()  # the live games told of since the start: once each
+
+
+def tell_followed(games: list[dict]) -> None:
+    """Tell of each live game of a followed team once (notify), unless Settings turned that off."""
+    followed = set(settings.followed_teams())
+    for g in games:
+        if g["match_id"] in TOLD or not followed & {g["radiant"]["team_id"], g["dire"]["team_id"]}:
+            continue
+        TOLD.add(g["match_id"])  # also while turned off: turning it on tells of no game already running
+        if notify and settings.flag("notify_live"):
+            notify(f"{g['radiant']['name'] or 'Radiant'} vs {g['dire']['name'] or 'Dire'} is live, game {sum(g['series']) + 1}")
 
 
 def catalog_step(session: Session, client: httpx.Client, setup: Setup, now: float | None = None) -> int:

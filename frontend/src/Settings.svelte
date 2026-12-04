@@ -187,6 +187,10 @@
       <input type="checkbox" checked={s.auto_update} onchange={(e) => save({ auto_update: checked(e) })} />
     </label>
     <label class="row">
+      <span>Tell when a followed team plays<small>A message from the tray icon when a team you follow starts a live game, at most 5 minutes late (Steam's live games are asked for every 5 minutes). Only while the app runs in the tray</small></span>
+      <input type="checkbox" checked={s.notify_live} onchange={(e) => save({ notify_live: checked(e) })} />
+    </label>
+    <label class="row">
       <span>Start with Windows<small>{s.start_with_windows === null ? 'Only for the installed program' : 'In the tray, fetching in the background'}</small></span>
       <input type="checkbox" checked={!!s.start_with_windows} disabled={s.start_with_windows === null} onchange={(e) => save({ start_with_windows: checked(e) })} />
     </label>

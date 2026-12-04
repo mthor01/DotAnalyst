@@ -4,6 +4,8 @@ import { get, post } from './api'
 export type Settings = {
   auto_update: boolean
   paused: boolean
+  notify_live: boolean // a tray message when a followed team's game goes live
+  followed_teams: string // team ids joined by commas, '' for none
   download_limit: number // KB/s over all downloads together, 0: no cap
   check_seconds: number
   max_age_days: number
@@ -61,7 +63,7 @@ export const DESIGN: Part[] = [
   part('compare', 'Player comparison', within('compare', [['stats', 'Stats'], ['wards', 'Ward maps']])),
   part('tournaments', 'Tournaments', [
     part('tournaments.home', 'Home tab, your tournaments and search', within('tournaments.home', [
-      ['live', 'Live now'], ['upcoming', 'Coming up'], ['results', 'Recent results'], ['mine', 'Your tournaments'],
+      ['live', 'Live now'], ['upcoming', 'Coming up'], ['results', 'Recent results'], ['mine', 'Your tournaments'], ['teams', 'Your teams'],
     ])),
     part('tournaments.explore', 'Explore tab', within('tournaments.explore', [
       ['live', 'Live now'], ['upcoming', 'Upcoming matches'], ['results', 'Recent results'], ['soon', 'Upcoming tournaments'],

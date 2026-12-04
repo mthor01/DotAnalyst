@@ -22,12 +22,14 @@ NUMBERS = {
     "check_seconds": ("CHECK_SECONDS", 10, range(10, 86_401)),  # between two looks for new matches and league games
     "max_age_days": ("REPLAY_MAX_AGE_DAYS", 90, range(1, 101)),  # replays younger than this are downloaded
 }
-FLAGS = {"auto_update": ("AUTO_UPDATE", True), "paused": ("POLL_PAUSED", False)}
+FLAGS = {"auto_update": ("AUTO_UPDATE", True), "paused": ("POLL_PAUSED", False),
+         "notify_live": ("NOTIFY_LIVE", True)}  # a tray message when a followed team's game goes live
 TEXTS = {
     "main_account": ("MAIN_ACCOUNT", re.compile(r"\d{0,10}")),  # "" for none
     "alt_user": ("STEAM_ALT_USER", re.compile(r"[A-Za-z0-9_]{0,64}")),
     "alt_password": ("STEAM_ALT_PASSWORD", re.compile(r"[^\r\n]{0,200}")),
     "hidden": ("HIDDEN", re.compile(r"([a-z0-9.]+(,[a-z0-9.]+)*)?")),  # the design page's hidden parts, by id
+    "followed_teams": ("FOLLOWED_TEAMS", re.compile(r"(\d{1,10}(,\d{1,10})*)?")),  # team ids, Home's Your teams
 }
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"  # the setup's "start with Windows" writes the same value
 SETUP_KEY = r"Software\DotAnalyst"  # the setup's answers, which the installed app reads at start (app.installed_settings)
@@ -50,6 +52,11 @@ def flag(name: str) -> bool:
 
 def text(name: str) -> str:
     return os.environ.get(TEXTS[name][0], "")
+
+
+def followed_teams() -> list[int]:
+    """The followed teams' ids, in the order followed."""
+    return [int(t) for t in text("followed_teams").split(",") if t.isdigit()]
 
 
 def check(name: str, value: object) -> None:

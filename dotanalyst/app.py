@@ -117,7 +117,7 @@ def main() -> None:
     from sqlalchemy import select
     from sqlalchemy.orm import Session
 
-    from dotanalyst import settings, update
+    from dotanalyst import poll, settings, update
     from dotanalyst.api import app, engine  # after the chdir: it opens data/ and reads .env
     from dotanalyst.db import Hero
     from dotanalyst.steam import sync_constants
@@ -221,6 +221,10 @@ def main() -> None:
     def started() -> None:  # on its own thread once the GUI runs
         if in_tray:
             tray_icon.append(tray(icon_file, open_window, quit_app))
+            if tray_icon[0]:  # a followed team's game going live (poll.tell_followed), as a tray message
+                from System.Windows.Forms import ToolTipIcon
+
+                poll.notify = lambda text: tray_icon[0].ShowBalloonTip(6000, "DotAnalyst", text, ToolTipIcon.Info)
         if version := update.installed_version():
             updates(version)
 

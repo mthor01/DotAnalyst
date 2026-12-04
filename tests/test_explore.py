@@ -374,7 +374,19 @@ def test_home_results_without_series_ids(session, tmp_path):
 
 
 def test_home_without_tournaments(session, tmp_path):
-    assert explore.home(session, tmp_path, NOW) == {"leagues": {}, "live": [], "upcoming": [], "results": [], "mine": []}
+    assert explore.home(session, tmp_path, NOW) == {"leagues": {}, "live": [], "upcoming": [], "results": [], "mine": [], "teams": []}
+
+
+def test_home_says_of_each_followed_team_its_live_game_next_match_and_last_result(session, tmp_path):
+    fill(tmp_path)  # Team A plays live, next in Big Live (Explore's, not yours), and its last series won 2-0
+    session.add(stored(9801, 1002, NOW - 9 * DAY, C, D, True))
+    session.commit()
+    a, c, unknown = explore.home(session, tmp_path, NOW, followed=[3001, 3003, 3999])["teams"]
+    assert (a["team_id"], a["name"], a["logo"]) == (3001, "Team A", "a.png") and a["live"] in (9001, 9006, 9007)
+    assert a["next"]["time"] == NOW + 2 * HOUR and a["next"]["league_id"] == 1001
+    assert a["last"]["match_ids"] == [9101, 9102] and a["last"]["score"] == [2, 0]
+    assert (c["name"], c["live"], c["next"], c["last"]) == ("Team C", None, None, None)  # its name from our games; 9 days ago
+    assert unknown["name"] is None
 
 
 def test_catalog_step_reads_your_tournaments_brackets_first(monkeypatch, tmp_path, session):

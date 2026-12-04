@@ -158,7 +158,11 @@ export type ExploreAnswer = {
   finished: { league_id: number; winner: { name: string; logo: string | null } | null }[]
 }
 /** GET /api/home (explore.home): Explore of your tournaments; mine are their ids, live first, then by last game */
-export type HomeAnswer = Pick<ExploreAnswer, 'leagues' | 'live' | 'upcoming' | 'results'> & { mine: number[] }
+/** Home's Your teams (explore._teams): a followed team, its live game, next match and last series of a week */
+export type FollowedTeam = {
+  team_id: number; name: string | null; logo: string | null; live: number | null; next: ExploreMatch | null; last: ExploreMatch | null
+}
+export type HomeAnswer = Pick<ExploreAnswer, 'leagues' | 'live' | 'upcoming' | 'results'> & { mine: number[]; teams: FollowedTeam[] }
 /** Explore's tier groups and their colour, the same on cards and calendar bars */
 export const TIER_GROUPS = { '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3', lower: 'Lower' } as const
 export type TierGroup = keyof typeof TIER_GROUPS

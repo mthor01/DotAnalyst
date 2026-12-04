@@ -4,7 +4,7 @@
   import LeagueList from './lib/LeagueList.svelte'
   import MatchBoard from './lib/MatchBoard.svelte'
   import TournamentLine from './lib/TournamentLine.svelte'
-  import type { CatalogRow, HomeAnswer } from './lib/leagues'
+  import type { CatalogRow, ExploreMatch, HomeAnswer } from './lib/leagues'
 
   // Home: Explore of your tournaments (explore.home), and the search to find and subscribe to more
   let found = $state<HomeAnswer | null>(null)
@@ -12,6 +12,10 @@
   const load = () => get<HomeAnswer>('home').then((a) => ((found = a), (error = '')), (e) => (error = e.message))
   load()
   const league = (id: number | string) => found?.leagues[String(id)]
+  const when = (t: number) =>
+    new Date(t * 1000).toDateString() === new Date().toDateString()
+      ? `today ${new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+      : new Date(t * 1000).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })
 
   // ---- Search: asked of the server 300 ms after the last key, a page of 50 at a time; anything typed or picked
   // shows the results in place of the overview
@@ -71,8 +75,46 @@
 {#snippet side()}
   <section data-block="tournaments.home.mine">
     <h2>Your tournaments</h2>
-    <ul class="card lines">{#each found?.mine ?? [] as id (id)}{@const l = league(id)}{#if l}<TournamentLine league={l} />{/if}{/each}</ul>
+    {#if found?.mine.length}
+      <ul class="card lines">{#each found.mine as id (id)}{@const l = league(id)}{#if l}<TournamentLine league={l} />{/if}{/each}</ul>
+    {:else}
+      <p class="muted">None yet: find one above.</p>
+    {/if}
   </section>
+  <section data-block="tournaments.home.teams">
+    <h2>Your teams</h2>
+    {#if found?.teams.length}
+      <ul class="card lines teams">
+        {#each found.teams as t (t.team_id)}
+          <li>
+            <span class="tname">
+              {#if t.logo}<img src={t.logo} alt="" width="22" height="22" />{/if}
+              <a href="#team/{t.team_id}">{t.name ?? `Team ${t.team_id}`}</a>
+              {#if t.live}<a class="live" href="#live/{t.live}">● Live</a>{/if}
+            </span>
+            {@render line('Next', t.team_id, t.next)}
+            {@render line('Last', t.team_id, t.last)}
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <p class="muted">Follow a team on its page or in <a href="#tournaments/teams">Teams</a>: its next match and last result show here.</p>
+    {/if}
+  </section>
+{/snippet}
+
+{#snippet line(what: string, teamId: number, m: ExploreMatch | null)}
+  {@const i = m ? m.opponents.findIndex((o) => o.team_id === teamId) : -1}
+  <span class="small">
+    <span class="muted">{what}:</span>
+    {#if !m}
+      <span class="muted">{what === 'Next' ? 'nothing in the next 7 days' : 'no series in the last 7 days'}</span>
+    {:else}
+      {#if what === 'Last'}<strong class={m.winner === null ? '' : m.winner === i ? 'won' : 'lost'}>{m.winner === null ? '' : m.winner === i ? 'won' : 'lost'} {m.score[i]}–{m.score[1 - i]}</strong>{/if}
+      vs {m.opponents[1 - i].name}{#if what === 'Next' && m.time}, {when(m.time)}{/if},
+      <a href="#league/{m.league_id}">{league(m.league_id)?.name ?? m.league_name ?? ''}</a>
+    {/if}
+  </span>
 {/snippet}
 
 <form class="filters" onsubmit={(e) => e.preventDefault()}>
@@ -101,7 +143,7 @@
   {#if more}<p><button class="action" disabled={searching} onclick={() => find(results.length)}>Show more</button></p>{/if}
 {:else if !found}
   {#if !error}<p class="muted">Loading…</p>{/if}
-{:else if !found.mine.length}
+{:else if !found.mine.length && !found.teams.length}
   <p class="muted">You follow no tournament yet: find one above, or look around <a href="#tournaments/explore">Explore</a>.</p>
 {:else}
   <MatchBoard
@@ -155,6 +197,39 @@
   h2 {
     margin: 26px 0 10px;
     font-size: 17px;
+  }
+  .teams li {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .teams li:last-child {
+    border-bottom: 0;
+  }
+  .tname {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+  .tname img {
+    object-fit: contain;
+  }
+  .live {
+    margin-left: auto;
+    color: var(--good);
+    font-size: 13px;
+  }
+  .small {
+    font-size: 13px;
+  }
+  .won {
+    color: var(--good);
+  }
+  .lost {
+    color: var(--critical);
   }
   .lines {
     list-style: none;
