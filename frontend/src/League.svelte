@@ -1,6 +1,7 @@
 <script lang="ts">
   import { get } from './lib/api'
   import Bracket from './lib/Bracket.svelte'
+  import Swiss from './lib/Swiss.svelte'
   import SeriesGames from './lib/SeriesGames.svelte'
   import MatchCalendar from './lib/MatchCalendar.svelte'
   import Match from './Match.svelte'
@@ -8,7 +9,7 @@
   import { heroIcon, heroName } from './lib/constants.svelte'
   import {
     STATUS, dates, day, liquipedia, moment, money, subscribe, tierName,
-    type CalendarEntry, type HeadToHead, type LeagueGame, type LeaguePage, type LeagueSeries, type LpBracket, type LpGroup, type LpMatch,
+    type CalendarEntry, type HeadToHead, type LeagueGame, type LeaguePage, type LeagueSeries, type LpBracket, type LpGroup, type LpMatch, type LpSwiss,
     type LpOpponent, type Record_, type Side,
   } from './lib/leagues'
   import { shownTab } from './lib/settings.svelte'
@@ -61,7 +62,7 @@
   // ---- Overview: the phases, the one under way first, then the older ones, then the ones still to come soonest first.
   // A phase has begun when one of its matches has, or its first match's time is past; groups next to each other in
   // that order share one grid, in the page's order
-  type Phase = { start: number | null; played: boolean; at: number } & ({ bracket: LpBracket } | { group: LpGroup })
+  type Phase = { start: number | null; played: boolean; at: number } & ({ bracket: LpBracket } | { group: LpGroup } | { swiss: LpSwiss })
   const phases = $derived.by(() => {
     const lp = page?.liquipedia
     if (!lp) return []
@@ -69,16 +70,18 @@
     // Liquipedia lists the groups before the playoffs: `at` keeps that order where times say nothing
     const all: Phase[] = [
       ...lp.groups.map((group, i) => ({ group, start: group.start, played: group.played, at: i })),
-      ...lp.brackets.map((bracket, i) => ({ bracket, start: bracket.start, played: bracket.played, at: lp.groups.length + i })),
+      ...lp.swiss.map((swiss, i) => ({ swiss, start: swiss.start, played: swiss.played, at: lp.groups.length + i })),
+      ...lp.brackets.map((bracket, i) => ({ bracket, start: bracket.start, played: bracket.played, at: lp.groups.length + lp.swiss.length + i })),
     ]
     const begun = (p: Phase) => p.played || (p.start !== null && p.start <= now)
     const newest = (a: Phase, b: Phase) => (b.start ?? -Infinity) - (a.start ?? -Infinity) || b.at - a.at
     const soonest = (a: Phase, b: Phase) => (a.start ?? Infinity) - (b.start ?? Infinity) || a.at - b.at
     const ordered = [...all.filter(begun).sort(newest), ...all.filter((p) => !begun(p)).sort(soonest)]
-    const shown: ({ bracket: LpBracket } | { groups: LpGroup[] })[] = []
+    const shown: ({ bracket: LpBracket } | { swiss: LpSwiss } | { groups: LpGroup[] })[] = []
     for (const p of ordered) {
       const before = shown.at(-1)
       if ('bracket' in p) shown.push({ bracket: p.bracket })
+      else if ('swiss' in p) shown.push({ swiss: p.swiss })
       else if (before && 'groups' in before) before.groups.push(p.group)
       else shown.push({ groups: [p.group] })
     }
@@ -288,6 +291,11 @@
           <h3>{p.bracket.title}</h3>
           <div class="card bracket"><Bracket bracket={p.bracket} {logo} onpick={(m) => (picked = m)} /></div>
         </section>
+      {:else if 'swiss' in p}
+        <section data-block="league.overview.groups">
+          <h3>{p.swiss.title}</h3>
+          <Swiss stage={p.swiss} {logo} team={badge} />
+        </section>
       {:else}
         <section data-block="league.overview.groups">
           <div class="groups">
@@ -299,13 +307,13 @@
       {/if}
     {/each}
     <section data-block="league.overview.groups">
-      {#if !lp?.groups.length && page.standings.length}
+      {#if !lp?.groups.length && !lp?.swiss.length && page.standings.length}
         <h3>Standings</h3>
         <p class="muted">Worked out from the series results{lp ? '' : ': Liquipedia has no groups of this league'}. Series, then maps, then map difference.</p>
         {@render table(page.standings)}
       {/if}
     </section>
-    {#if !page.live.length && !lp?.upcoming.length && !lp?.brackets.length && !lp?.groups.length && !page.standings.length}
+    {#if !page.live.length && !lp?.upcoming.length && !lp?.brackets.length && !lp?.groups.length && !lp?.swiss.length && !page.standings.length}
       <p class="muted">No games known{page.source === 'none' ? ': OpenDota has none, and Steam needs a Steam Web API key to list them (Settings, Fetching)' : ''}.</p>
     {/if}
   {:else if shown === 'teams'}

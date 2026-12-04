@@ -1,5 +1,6 @@
 """A league's structure from Liquipedia's page source: bracket trees (`{{Bracket}}` plus the layout page on Liquipedia's
-commons wiki), groups (`{{GroupStandings}}` with the results of the `{{Matchlist}}` matches), upcoming matches and
+commons wiki), groups (`{{GroupStandings}}` with the results of the `{{Matchlist}}` matches), Swiss stages
+(`{{SwissStandings}}`, each round a match list by its id), upcoming matches and
 rosters (`{{TeamParticipants}}`). Pure functions over wikitext; liquipedia.py fetches. See Liquipedia brackets and
 groups in IMPLEMENTATION.md."""
 import calendar
@@ -92,8 +93,9 @@ def when(date: str) -> int | None:
 
 
 def opponent(value: str) -> str | None:
-    """A team's name from `{{TeamOpponent|<name>}}`; none for an empty slot or TBD."""
-    name = params(inner(value)).get("1", "").strip()
+    """A team's name from `{{TeamOpponent|<name>}}`, without a page's disambiguation (`RISE (team)` is RISE); none for
+    an empty slot or TBD."""
+    name = re.sub(r"\s*\(team\)$", "", params(inner(value)).get("1", "").strip())
     return None if not name or name.upper() == "TBD" else name
 
 
@@ -146,6 +148,8 @@ def phases(found: dict) -> None:
     any of its matches has begun: the page puts the phase under way first, then the older ones."""
     for g in found["groups"]:
         g["start"], g["played"] = _began(g.get("pool", []))
+    for w in found.get("swiss", []):
+        w["start"], w["played"] = _began([m for pool in w.get("pool", []) for m in pool])
     for b in found["brackets"]:
         b["start"], b["played"] = _began([m for s in b["sections"] for r in s["rounds"] for m in r["matches"]])
 
@@ -288,6 +292,65 @@ def group_rows(members: list[str], pool: list[dict]) -> list[dict]:
                                                 t["name"].lower()))  # fmt: skip
 
 
+# Swiss tiebreakers by Liquipedia's names, each a sort key (smaller first); a name not here is skipped
+TIEBREAKERS = {
+    "matchscore": lambda t: (-t["matches"][0], t["matches"][1]),
+    "buchholzpoints": lambda t: -t["buchholz"],
+    "gamewinrate": lambda t: -(t["game_rate"] or 0),
+    "gamediff": lambda t: t["games"][1] - t["games"][0],
+}
+SWISS_ORDER = ["matchscore", "buchholzpoints", "gamewinrate"]  # when the page names none
+
+
+def swiss_rows(rounds: list[list[dict]], tiebreakers: list[str], bg: list[tuple[int, int, str]], key=str.lower) -> list[dict]:
+    """A Swiss stage's table: per team its matches and games won and lost, its Buchholz (the match wins of every
+    opponent it has played), its game win rate, and each round's opponent with the score (None before any game) and
+    whether it won (None until decided). Ranked by the tiebreakers in order, then name; teams equal on all of them
+    share a rank. `bg` colours the places: (first, last, "up" or "down"). Games count once their match is decided.
+    `key` tells one team: two names with the same key (Liquipedia's aliases, by Dota team id) are one row."""
+    teams: dict[str, dict] = {}
+
+    def team(name: str) -> dict:
+        return teams.setdefault(key(name), {"name": name, "matches": [0, 0], "games": [0, 0], "rounds": [None] * len(rounds), "beat": []})
+
+    for r, pool in enumerate(rounds):
+        for m in pool:
+            pair = [o if isinstance(o, str) or o is None else o.get("name") for o in m["opponents"]]
+            if None in pair:
+                continue
+            for i in (0, 1):
+                t, them = team(pair[i]), pair[1 - i]
+                score = [m["score"][i], m["score"][1 - i]]
+                won = None if m["winner"] is None else m["winner"] == i
+                t["rounds"][r] = {"opponent": them, "score": score if sum(score) else None, "won": won}
+                if won is not None:
+                    t["matches"][0 if won else 1] += 1
+                    t["games"][0] += score[0]
+                    t["games"][1] += score[1]
+                    t["beat"].append(key(them))  # every decided opponent counts for Buchholz
+    for t in teams.values():
+        t["buchholz"] = sum(teams[o]["matches"][0] for o in t.pop("beat"))
+        t["game_rate"] = t["games"][0] / sum(t["games"]) if sum(t["games"]) else None
+    keys = [TIEBREAKERS[name] for name in tiebreakers or SWISS_ORDER if name in TIEBREAKERS]
+    rank = lambda t: tuple(k(t) for k in keys)  # noqa: E731
+    rows = sorted(teams.values(), key=lambda t: (rank(t), t["name"].lower()))
+    for i, t in enumerate(rows):
+        t["rank"] = rows[i - 1]["rank"] if i and rank(rows[i - 1]) == rank(t) else i + 1
+        t["bg"] = next((kind for first, last, kind in bg if first <= i + 1 <= last), None)
+    return rows
+
+
+def swiss_bg(value: str) -> list[tuple[int, int, str]]:
+    """`1-8=up,9-24=down` as (1, 8, "up"), (9, 24, "down")."""
+    found = []
+    for part in value.split(","):
+        places, _, kind = part.partition("=")
+        first, _, last = places.strip().partition("-")
+        if first.isdigit() and (not last or last.isdigit()) and kind.strip() in ("up", "down", "stay"):
+            found.append((int(first), int(last or first), kind.strip()))
+    return found
+
+
 def layout_names(pages: dict[str, str]) -> set[str]:
     """The bracket layouts the pages use, e.g. Bracket/8U8L2DSL1D."""
     return {params(b).get("1", "").strip() for t in pages.values() for _, b in blocks(COMMENT.sub("", t), "Bracket")} - {""}
@@ -297,20 +360,24 @@ def structure(pages: dict[str, str], layouts: dict[str, list[dict]], now: float)
     """Brackets, groups, upcoming matches, rosters and every match of the event page and its stage pages. A bracket or
     group is titled by the nearest heading above it, else by its page's last part."""
     texts = {title: COMMENT.sub("", t) for title, t in pages.items()}
-    lists = {
-        title: [
-            match(body_of(v, pages.get(f"Match:ID {p.get('id')} {listed(k)}")))
-            for _, b in blocks(text, "Matchlist") for p in [params(b)] for k, v in p.items() if listed(k)
-        ]
-        for title, text in texts.items()
-    }  # fmt: skip
-    found: dict = {"brackets": [], "groups": [], "upcoming": [], "rosters": [], "matches": [m for ms in lists.values() for m in ms]}
+    lists: dict[str, list[dict]] = {}
+    by_id: dict[str, list[dict]] = {}  # a match list by its id, for a Swiss stage's rounds
+    for title, text in texts.items():
+        lists[title] = []
+        for _, b in blocks(text, "Matchlist"):
+            p = params(b)
+            ms = [match(body_of(v, pages.get(f"Match:ID {p.get('id')} {listed(k)}"))) for k, v in p.items() if listed(k)]
+            lists[title] += ms
+            if p.get("id"):
+                by_id[p["id"].strip()] = ms
+    found: dict = {"brackets": [], "groups": [], "swiss": [], "upcoming": [], "rosters": [],
+                   "matches": [m for ms in lists.values() for m in ms]}  # fmt: skip
     rostered: set[str] = set()
     for title, text in texts.items():
         heads = [(h.start(), h[2]) for h in HEADING.finditer(text)]
 
-        def titled(at: int) -> str:
-            return next((heading(h) for o, h in reversed(heads) if o < at), title.rsplit("/", 1)[-1])
+        def titled(at: int, skip: tuple[str, ...] = ()) -> str:
+            return next((heading(h) for o, h in reversed(heads) if o < at and heading(h) not in skip), title.rsplit("/", 1)[-1])
 
         for at, body in blocks(text, "Bracket"):
             slots = layouts.get(params(body).get("1", "").strip())
@@ -325,6 +392,14 @@ def structure(pages: dict[str, str], layouts: dict[str, list[dict]], now: float)
             pool = lists[title] + (lists.get(stage, []) if stage != title else [])  # groups play as match lists
             # members and pool stay until identify has the games' winners; the page leaves them out
             found["groups"].append({"title": titled(at), "rows": group_rows(members, pool), "members": members, "pool": pool})
+        for at, body in blocks(text, "SwissStandings"):
+            p = params(body)
+            rounds = [by_id.get(params(inner(v)).get("matchgroups", "").strip(), []) for _, v in numbered(p, "round")]
+            tiebreakers = [t.strip() for t in params(inner(p.get("tiebreakers", ""))).values()]
+            # rounds and bg stay until identify has the games' winners, like a group's pool
+            found["swiss"].append({"title": titled(at, ("Standings",)), "rounds": len(rounds), "pool": rounds,
+                                   "tiebreakers": tiebreakers, "bg": swiss_bg(p.get("bg", "")),
+                                   "rows": swiss_rows(rounds, tiebreakers, swiss_bg(p.get("bg", "")))})  # fmt: skip
         for _, body in blocks(text, "TeamParticipants"):
             for _, team in blocks(body, "Opponent"):
                 p = params(team)
@@ -399,6 +474,7 @@ def identify(found: dict, games: list[dict], teams: list[dict]) -> dict:
         m["opponents"] = [o if isinstance(o, dict) else {"name": o, "team_id": team_id(o)} for o in m["opponents"]]
 
     every = found["matches"] + found["upcoming"] + [m for g in found["groups"] for m in g.get("pool", [])]
+    every += [m for w in found.get("swiss", []) for pool in w.get("pool", []) for m in pool]
     every += [m for b in found["brackets"] for s in b["sections"] for r in s["rounds"] for m in r["matches"]]
     for m in every:
         for mp in m["maps"]:  # a game Liquipedia names only by its id: who won, from ours
@@ -413,6 +489,14 @@ def identify(found: dict, games: list[dict], teams: list[dict]) -> dict:
             g["rows"] = group_rows(g["members"], [{**m, "opponents": [label(o) for o in m["opponents"]]} for m in g["pool"]])
         for r in g["rows"]:
             r["team_id"] = team_id(r["name"])
+    for w in found.get("swiss", []):
+        if "pool" in w:
+            w["rows"] = swiss_rows(w["pool"], w["tiebreakers"], w["bg"], key=lambda n: team_id(n) or n.lower())
+        for r in w["rows"]:
+            r["team_id"] = team_id(r["name"])
+            for c in r["rounds"]:
+                if c and isinstance(c["opponent"], str):
+                    c["opponent"] = {"name": c["opponent"], "team_id": team_id(c["opponent"])}
     for r in found["rosters"]:
         r["team_id"] = team_id(r["name"])
     return found

@@ -61,11 +61,19 @@ export type Draft = {
 /** `start`: its first dated match's time; `played`: whether any of its matches began (lp_structure.phases) */
 export type LpBracket = { title: string; start: number | null; played: boolean; sections: { name: 'upper' | 'lower'; rounds: { name: string; matches: LpMatch[] }[] }[] }
 export type LpGroup = { title: string; rows: Record_[]; start: number | null; played: boolean }
+/** A Swiss stage (lp_structure.swiss_rows): each round's opponent, the score (null before any game), won (null until decided) */
+export type SwissCell = { opponent: LpOpponent; score: [number, number] | null; won: boolean | null } | null
+export type SwissRow = {
+  name: string; team_id: number; rank: number; matches: [number, number]; games: [number, number]; buchholz: number
+  game_rate: number | null; rounds: SwissCell[]; bg: 'up' | 'down' | 'stay' | null
+}
+export type LpSwiss = { title: string; rounds: number; rows: SwissRow[]; start: number | null; played: boolean }
 export type Record_ = { name: string | null; team_id: number; series_wins: number; series_losses: number; map_wins: number; map_losses: number }
 export type Liquipedia = {
   page: string
   brackets: LpBracket[]
   groups: LpGroup[]
+  swiss: LpSwiss[]
   upcoming: LpMatch[]
   rosters: { name: string; team_id: number; players: { handle: string; role: string | null; sub: boolean }[] }[]
 }

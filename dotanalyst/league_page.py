@@ -211,9 +211,9 @@ def page(session: Session, client: httpx.Client, key: str, league_id: int, data:
             lp_structure.phases(lp)
             lp.pop("matches")  # only needed to name the teams
             lp.pop("final", None)  # Explore's
-            for g in lp["groups"]:  # members and pool only work out the rows
-                g.pop("members", None)
-                g.pop("pool", None)
+            for g in lp["groups"] + lp.setdefault("swiss", []):  # members, pool, tiebreakers and bg only work out the rows
+                for k in ("members", "pool", "tiebreakers", "bg"):
+                    g.pop(k, None)
             found["liquipedia"] = {**lp, "page": row.lp_page}
     if subscribed:
         names = names_of(session, rows)

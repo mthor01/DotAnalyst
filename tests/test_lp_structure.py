@@ -230,3 +230,58 @@ def test_phases_get_their_first_match_time_and_whether_they_began():
     lp.phases(found)
     assert [(g["start"], g["played"]) for g in found["groups"]] == [(100, True), (None, False)]
     assert (found["brackets"][0]["start"], found["brackets"][0]["played"]) == (800, True)  # a game of match 5 is on
+
+
+# a Swiss stage: its rounds name match lists by id, here on a stage page of their own
+SWISS = """==Group Stage==
+===Standings===
+{{SwissStandings
+|tiebreakers={{Json|matchscore|buchholzpoints|gamewinrate}}
+|bg=1-2=up,3-4=down
+|round1={{Round|started=true|finished=false|matchgroups=RND1}}
+|round2={{Round|started=false|finished=false|matchgroups=RND2}}
+}}"""
+SWISS_ROUNDS = """{{Matchlist|id=RND1|title=Round 1
+|M1={{Match|opponent1={{TeamOpponent|Alpha}}|opponent2={{TeamOpponent|Bravo}}|map1={{Map|winner=1}}|map2={{Map|winner=1}}}}
+|M2={{Match|opponent1={{TeamOpponent|Charlie}}|opponent2={{TeamOpponent|Delta}}|map1={{Map|winner=2}}|map2={{Map|winner=1}}|map3={{Map|winner=1}}}}
+}}
+{{Matchlist|id=RND2|title=Round 2
+|M1={{Match|opponent1={{TeamOpponent|Alpha}}|opponent2={{TeamOpponent|Charlie}}|date=November 25, 2026 - 11:00 {{Abbr/CET}}}}
+|M2={{Match|opponent1={{TeamOpponent|Bravo}}|opponent2={{TeamOpponent|Delta}}|map1={{Map|winner=2}}|map2={{Map|winner=2}}}}
+}}"""
+SWISS_PAGES = {"Cup 3/Group Stage": SWISS, "Cup 3/Group Stage Round 1-2": SWISS_ROUNDS}
+
+
+def test_swiss_standings_rank_by_the_pages_tiebreakers_with_each_rounds_opponent():
+    found = lp.structure(SWISS_PAGES, {}, NOV_20)
+    lp.identify(found, [], [])
+    (stage,) = found["swiss"]
+    assert stage["title"] == "Group Stage" and stage["rounds"] == 2
+    rows = {r["name"]: r for r in stage["rows"]}
+    assert [r["name"] for r in stage["rows"]] == ["Charlie", "Alpha", "Delta", "Bravo"]  # Charlie's Buchholz beats Alpha's
+    assert [r["rank"] for r in stage["rows"]] == [1, 2, 3, 4] and [r["bg"] for r in stage["rows"]] == ["up", "up", "down", "down"]
+    assert (rows["Delta"]["matches"], rows["Delta"]["games"], rows["Delta"]["buchholz"]) == ([1, 1], [3, 2], 1)
+    assert rows["Bravo"]["buchholz"] == 2 and rows["Alpha"]["game_rate"] == 1.0
+    assert rows["Alpha"]["rounds"][0] == {"opponent": {"name": "Bravo", "team_id": 0}, "score": [2, 0], "won": True}
+    assert rows["Alpha"]["rounds"][1] == {"opponent": {"name": "Charlie", "team_id": 0}, "score": None, "won": None}
+
+
+def test_swiss_teams_equal_on_every_tiebreaker_share_their_rank():
+    rounds = [[{"opponents": ["A", "B"], "score": [2, 0], "winner": 0}, {"opponents": ["C", "D"], "score": [2, 0], "winner": 0}]]
+    rows = lp.swiss_rows(rounds, ["matchscore", "buchholzpoints", "gamewinrate"], [])
+    assert [(r["name"], r["rank"]) for r in rows] == [("A", 1), ("C", 1), ("B", 3), ("D", 3)]
+
+
+def test_swiss_merges_a_teams_aliases_by_key_and_counts_games_of_decided_matches_only():
+    rounds = [[{"opponents": ["IC x Insanity", "B"], "score": [2, 0], "winner": 0}],
+              [{"opponents": ["Inner Circle x Insanity", "C"], "score": [1, 1], "winner": None}]]  # fmt: skip
+    same = {"ic x insanity": 7, "inner circle x insanity": 7}
+    rows = lp.swiss_rows(rounds, [], [], key=lambda n: same.get(n.lower(), n.lower()))
+    ic = rows[0]
+    assert ic["name"] == "IC x Insanity" and len(rows) == 3
+    assert ic["matches"] == [1, 0] and ic["games"] == [2, 0]  # the 1:1 still running shows in its round only
+    assert ic["rounds"][1] == {"opponent": "C", "score": [1, 1], "won": None}
+
+
+def test_a_team_pages_disambiguation_is_left_out_of_its_name():
+    assert lp.opponent("{{TeamOpponent|RISE (team)}}") == "RISE"
