@@ -14,7 +14,7 @@ from dotanalyst.db import (
     Metric, WisdomRune,
 )  # fmt: skip
 from dotanalyst.derive import (
-    TABLES, WISDOM_SPOTS, Log, derive, fights, positions, read_log, recompute, store_parties, tormentors, wisdom_runes,
+    TABLES, WISDOM_SPOTS, Log, derive, fights, positions, pulls, read_log, recompute, store_parties, tormentors, wisdom_runes,
     split, zone,
 )
 
@@ -64,6 +64,44 @@ def test_stacks_pulls_and_lotuses(rows):
     assert (at[2, 3]["lotuses"], at[1, 15]["lotuses"]) == (1, 0)
     assert sum(at[slot, 15]["lotuses"] for slot in (0, 1, 2, 3, 4, 128, 129, 130, 131, 132)) == 6
 
+
+
+def test_pulls_from_creep_positions():
+    """The fixture was parsed before our parser wrote creep lines: a made-up log of two Radiant heroes, Axe (slot 0)
+    at the kobold camp and Lion (slot 1) far off in the top lane. A pull is a wave that stops beside neutral creeps
+    out of their camp, credited to a hero of its team who hit a neutral creep nearby in the 30 seconds before."""
+    events = [{"type": "player_slot", "key": "0", "value": 0}, {"type": "player_slot", "key": "1", "value": 1}]
+
+    def hero(time, slot, x, y):
+        unit, hero_id = ("Axe", 2) if slot == 0 else ("Lion", 26)
+        events.append({"type": "interval", "time": time, "slot": slot, "unit": f"CDOTA_Unit_Hero_{unit}", "hero_id": hero_id, "x": x, "y": y, "life_state": 0})
+
+    def hit(time, name):
+        events.append({"type": "DOTA_COMBATLOG_DAMAGE", "time": time, "attackername": name, "targetname": "npc_dota_neutral_kobold", "value": 20})
+
+    def creep(time, unit, x, y, handle=1, team=2):
+        events.append({"type": "creep", "time": time, "unit": unit, "team": team, "ehandle": handle, "x": x, "y": y})
+
+    hero(100, 0, 150, 80)
+    hit(100, "npc_dota_hero_axe")  # Axe draws the kobolds
+    for time in (104, 105, 106):  # and the wave stops beside them: a pull from 1:45
+        creep(time, "neutral", 152, 84, team=4)
+        creep(time, "lane", 155, 85)
+    hero(195, 1, 90, 160)
+    hit(195, "npc_dota_hero_lion")  # Lion hits a camp 60 cells from where the wave stops: no pull of his
+    for time in (200, 201):
+        creep(time, "neutral", 140, 140, team=4)
+        creep(time, "lane", 141, 142)
+    hero(295, 0, 150, 80)
+    hit(295, "npc_dota_hero_axe")
+    for i, time in enumerate((300, 301, 302)):  # a wave that walks past neutral creeps without stopping
+        creep(time, "neutral", 152, 84, team=4)
+        creep(time, "lane", 150 + 2.5 * i, 86)
+    assert pulls(Log(events)) == [(105, 0)]
+    # creep lines that show no stop: no pull, not the kill rule of logs without creep lines
+    kills = [{"type": "DOTA_COMBATLOG_DEATH", "time": 101, "attackername": "npc_dota_creep_goodguys_melee", "targetname": "npc_dota_neutral_kobold"}]
+    assert pulls(Log(events[:2] + events[2:4] + kills + [{"type": "creep", "time": 101, "unit": "neutral", "team": 4, "ehandle": 9, "x": 0, "y": 0}])) == []
+    assert pulls(Log(events[:2] + events[2:4] + kills)) == [(101, 0)]
 
 
 def test_end_of_game_totals(rows):

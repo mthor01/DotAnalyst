@@ -53,7 +53,9 @@ def test_truncated_log_has_no_epilogue():
 def test_an_event_type_three_parses_in_a_row_lack_is_reported_once(monkeypatch):
     # after a Dota patch the parser can stop giving an event without any error: every replay then lacks it
     monkeypatch.setattr(replay, "_missing", Counter())
-    with_bans = LOG + b'\n{"time":-243,"type":"ranked_ban","value":1,"hero_id":60}'  # the fixture predates them
+    # the fixture predates ranked bans and creep lines
+    with_bans = LOG + b'\n{"time":-243,"type":"ranked_ban","value":1,"hero_id":60}\n{"time":90,"type":"creep","unit":"neutral"}'
+    assert "creep" in replay.lacking(LOG)[1]  # what pulls are worked out from
     no_wards = b"\n".join(line for line in with_bans.splitlines() if b'"type":"obs"' not in line)
     assert replay.missing_events(with_bans) == []
     assert replay.missing_events(no_wards) == [] and replay.missing_events(no_wards) == []  # a short game may lack them

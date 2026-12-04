@@ -42,6 +42,7 @@ def test_starts_the_bundled_parser_and_waits_until_it_answers(tmp_path, monkeypa
     monkeypatch.setattr(parser.time, "sleep", lambda s: None)
     process = parser.start(bundled(tmp_path / "parser"))
     assert process.args[-3:] == ["-jar", tmp_path / "parser" / "parser.jar", "5600"]
+    assert "-Dopendota.entityFilter=false" in process.args  # odota's filter leaves out the creeps pulls need
     assert next(calls, "spent") == "spent"
     parser.stop(process)
     assert process.stopped

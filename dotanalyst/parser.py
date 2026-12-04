@@ -35,8 +35,10 @@ def start(parser_dir: Path = PARSER_DIR, wait: float = 30) -> subprocess.Popen |
     DATA.mkdir(exist_ok=True)
     with open(DATA / "parser.log", "ab") as out:  # the child keeps its own handle
         process = subprocess.Popen(
-            # the flags of the parser's Docker image, without its memory share: on a desktop Java's default is kinder
-            [java, "-XX:-UseCompressedClassPointers", "-XX:+ExitOnOutOfMemoryError", "-jar", parser_dir / "parser.jar", "5600"],
+            # the flags of the parser's Docker image, without its memory share: on a desktop Java's default is kinder.
+            # odota's entity filter off: it leaves out the creeps DotAnalystExtras writes positions of for pulls
+            [java, "-XX:-UseCompressedClassPointers", "-XX:+ExitOnOutOfMemoryError", "-Dopendota.entityFilter=false", "-jar",
+             parser_dir / "parser.jar", "5600"],
             stdout=out, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     deadline = time.monotonic() + wait

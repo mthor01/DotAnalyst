@@ -109,7 +109,7 @@ def epilogue_match_id(log: bytes) -> int | None:
 EXPECTED = (
     "interval", "DOTA_COMBATLOG_DEATH", "DOTA_COMBATLOG_DAMAGE", "DOTA_COMBATLOG_HEAL", "DOTA_COMBATLOG_PURCHASE",
     "DOTA_COMBATLOG_MODIFIER_ADD", "DOTA_COMBATLOG_MODIFIER_REMOVE", "DOTA_ABILITY_LEVEL", "obs", "sen",
-    "CHAT_MESSAGE_RUNE_PICKUP",
+    "CHAT_MESSAGE_RUNE_PICKUP", "creep",  # creep: our parser's creep positions, for pulls
 )  # fmt: skip
 MISSING_STREAK = 3  # parses in a row without an event before it is reported: a Dota patch takes it from every replay
 # shortcut: in memory, so a restart counts from zero again; a break still shows within the next 3 parses

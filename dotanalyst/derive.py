@@ -22,7 +22,7 @@ USED = {
     "interval", "player_slot", "death_tick", "obs", "sen", "obs_left", "sen_left",
     "DOTA_COMBATLOG_DEATH", "DOTA_COMBATLOG_DAMAGE", "DOTA_COMBATLOG_HEAL", "DOTA_COMBATLOG_PURCHASE",
     "DOTA_ABILITY_LEVEL", "CHAT_MESSAGE_RUNE_PICKUP", "CHAT_MESSAGE_MINIBOSS_KILL",
-    "ranked_ban",  # our parser's own event, see packaging/parser/DotAnalystExtras.java
+    "ranked_ban", "creep",  # our parser's own events, see packaging/parser/DotAnalystExtras.java
 }  # fmt: skip
 # the two lotus pools, in map cells: where heroes stood at the moment three lotuses became a great one (240 replays)
 LOTUS_POOLS = ((70.3, 161.3), (186.0, 93.5))
@@ -31,8 +31,11 @@ LOTUS_EVERY, LOTUS_MOST = 180, 6  # a pool grows one lotus every three minutes a
 LOTUS_GREAT, LOTUS_GREATER = 2100, 3600  # from 35:00 it grows great lotuses (worth three), from 60:00 greater (six)
 TREADS_STAT = {"belt_of_strength", "boots_of_elves", "robe"}
 ATTRIBUTES = "special_bonus_attributes"  # named like a talent, but a skill point
-PULL_GAP = 25  # seconds without a kill between lane creeps and neutral creeps that end a pull
-PULL_LEAD = 30  # how long before the first such kill the puller drew the camp
+PULL_GAP = 25  # seconds without a kill between lane creeps and neutral creeps (or a stop beside them) that end a pull
+PULL_LEAD = 30  # how long before the first such kill (or stop) the puller drew the camp
+PULL_STILL = 0.5  # cells: a lane creep that moved no more in a second has stopped, to attack
+PULL_REACH = 5  # cells: a ranged lane creep's attack range (500 units), and a little more
+PULL_NEAR = 15  # cells: how near where the wave stopped the puller hit the camp
 GATE_CHANNEL = 4  # seconds a twin gate's channel takes; one that ends sooner was cancelled
 GATE_MODIFIER = "modifier_twin_gate_warp_channel"
 FIGHT_GAP = 15  # seconds without a death that end a fight; also how long before the first death it starts
@@ -165,12 +168,11 @@ def lotuses(log: Log) -> list[tuple[int, int, int]]:
 def pulls(log: Log) -> list[tuple[int, int]]:
     """(time, slot) for each camp a hero pulled into the lane creeps of its team.
 
-    The replay has no event for it. A pull shows as lane creeps and neutral creeps killing each other, and the puller
-    is the hero of the lane creeps' team who last traded hits with a neutral creep in the 30 seconds before.
+    The replay has no event for it. Our parser writes where creeps are (creep lines): a pull is a wave that stops
+    beside neutral creeps that left their camp, credited to the hero of its team who last traded hits with a neutral
+    creep nearby in the 30 seconds before. Logs parsed before that have no creep lines: there a pull shows as lane
+    creeps and neutral creeps killing each other, credited to that hero wherever they were.
     """
-    # shortcut: a wave that walks into a camp the enemy pulled counts for whoever of its own team hit a neutral creep
-    # just before, and nobody is credited when no hero of the team did. Creep positions would settle both; the
-    # parser output has none
     kills, drew = [], []  # (time, the lane creeps are Radiant's) and (time, slot of a hero that hit a camp or was hit)
     for e in log.events:
         names = e.get("attackername") or "", e.get("targetname") or ""
@@ -183,6 +185,22 @@ def pulls(log: Log) -> list[tuple[int, int]]:
             kills.append((e["time"], "goodguys" in lane[0]))
         elif e["type"] == "DOTA_COMBATLOG_DAMAGE":
             drew += [(e["time"], log.hero_slot[name]) for name in names if name in log.hero_slot]
+    if (stops := _stops(log)) is not None:
+        found, last = [], {}  # last: is Radiant -> when its lane creeps last stood beside neutral creeps in a pull
+        for time, radiant, x, y in stops:
+            if radiant in last and time - last[radiant] < PULL_GAP:
+                last[radiant] = time  # the same pull goes on
+                continue
+            pullers = [
+                slot for at, slot in drew
+                if time - PULL_LEAD <= at <= time and log.radiant(slot) == radiant and log.near(at, slot, x, y, PULL_NEAR)
+            ]  # fmt: skip
+            if pullers:  # no hero of the team near: the wave is fighting a hero or creeps beside a camp, no pull
+                found.append((time, pullers[-1]))
+                last[radiant] = time
+        return found
+    # shortcut: logs without creep lines. A wave that walks into a camp the enemy pulled counts for whoever of its own
+    # team hit a neutral creep just before, and nobody is credited when no hero of the team did
     found, last = [], {}  # last: is Radiant -> when its lane creeps and a camp last killed each other
     for time, radiant in sorted(kills):
         if radiant not in last or time - last[radiant] >= PULL_GAP:
@@ -191,6 +209,28 @@ def pulls(log: Log) -> list[tuple[int, int]]:
                 found.append((time, pullers[-1]))
         last[radiant] = time
     return found
+
+
+def _stops(log: Log) -> list[tuple[int, bool, float, float]] | None:
+    """(time, Radiant's, x, y) for each second a lane creep stood still within attack range of a neutral creep out of
+    its camp, from the creep lines. None when the log has none: it was parsed before our parser wrote them."""
+    lane, neutral = {}, {}  # (time, handle) -> (team, x, y); time -> [(x, y)]
+    for e in log.events:
+        if e["type"] == "creep" and e["unit"] == "lane":
+            lane[e["time"], e["ehandle"]] = e["team"], e["x"], e["y"]
+        elif e["type"] == "creep":
+            neutral.setdefault(e["time"], []).append((e["x"], e["y"]))
+    if not lane and not neutral:
+        return None
+    stops = []
+    for (time, handle), (team, x, y) in lane.items():
+        before = lane.get((time - 1, handle))
+        if (
+            before and hypot(x - before[1], y - before[2]) <= PULL_STILL
+            and any(hypot(x - nx, y - ny) <= PULL_REACH for nx, ny in neutral.get(time, ()))
+        ):  # fmt: skip
+            stops.append((time, team == 2, x, y))  # team 2: Radiant
+    return sorted(stops)
 
 
 def twin_gates(log: Log) -> list[tuple[int, int]]:

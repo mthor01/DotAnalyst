@@ -90,17 +90,39 @@ Shown as experimental (`lib/Experimental.svelte`, since November 2026): the rule
 
 ### Camps pulled
 
-Read from: the combat log's damage and deaths between lane creeps, neutral creeps and heroes.
+Read from: our parser's creep lines (where creeps are), the combat log's hits between heroes and neutral creeps, and the heroes' positions.
 
-A pull shows as lane creeps and neutral creeps killing each other.
+The replay has no event for a pull. The combat log has no hits between creeps either, only their deaths. So our parser writes where creeps stand, once a second (`packaging/parser/DotAnalystExtras.java`):
 
-- Such kills by the same side's lane creeps less than 25 seconds apart are one pull (`PULL_GAP`).
-- The pull counts for the hero of the lane creeps' team who last traded hits with a neutral creep in the 30 seconds before its first kill (`PULL_LEAD`). Without such a hero nobody is credited.
-- A neutral creep that a hero has taken over is left out: it fights lane creeps without any pull.
+- every living neutral creep at least 2 cells from where it was first seen, that is out of its camp;
+- every living lane creep within 8 cells of such a neutral creep.
 
-Known limits: a wave that walks into a camp the enemy pulled counts for whoever of its own team hit a neutral creep just before, and late in a game a hero farming a camp beside a pushed wave gets a pull.
+This needs odota's entity filter off (`-Dopendota.entityFilter=false` in `parser.py`), which otherwise leaves creeps out. That makes a parse about a fifth slower (4.5 s to 5.3 s for a 59-minute game) and adds about 5,600 lines to it.
 
-Not checked against anything: no other source records pulls.
+A pull is a wave that stops beside neutral creeps out of their camp:
+
+- A lane creep has stopped when it moved at most 0.5 cells since the second before (`PULL_STILL`). It stands beside a neutral creep when one is within 5 cells, a ranged creep's attack range (`PULL_REACH`).
+- Such stops by the same side's lane creeps less than 25 seconds apart are one pull (`PULL_GAP`).
+- The pull counts for the hero of the lane creeps' team who last traded hits with a neutral creep in the 30 seconds before the first stop (`PULL_LEAD`), standing within 15 cells of it at that hit (`PULL_NEAR`).
+- Without such a hero there is no pull. That leaves out a wave fighting an enemy hero beside a camp he is farming.
+
+Checked by hand on one 59-minute game, against the kill rule below for the first 15 minutes:
+- Both rules found six of the same pulls.
+- Positions found two more where a hero last-hit the neutral creeps before a lane creep could.
+- Positions credited a different hero three times. Each time it was the hero who drew the camp, not one far away.
+- Positions dropped a kill-rule pull credited to a hero 50 cells from the fight.
+
+Logs parsed before the creep lines keep the kill rule. There a pull shows as lane creeps and neutral creeps killing each other:
+- Such kills less than 25 seconds apart are one pull.
+- It counts for the hero of the lane creeps' team who last traded hits with a neutral creep in the 30 seconds before its first kill, wherever that hero stood.
+- A neutral creep that a hero has taken over is left out of both rules: it fights lane creeps without any pull.
+
+Known limits:
+- Positions come once a second, so a pull that ends within two seconds is missed.
+- A hero who draws a camp and farms it beside their own pushed wave gets a pull.
+- With the kill rule, a wave that walks into a camp the enemy pulled counts for whoever of its own team hit a neutral creep just before.
+
+Not checked against anything else: no other source records pulls.
 
 Shown as experimental (`lib/Experimental.svelte`, since November 2026) wherever it appears, the match page's laning table and the profile's Laning tab: the rule is to be reworked.
 
