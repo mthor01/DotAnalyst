@@ -126,13 +126,13 @@ class Log:
                     yield e["time"], attacker, victim, e["value"]
 
     def hero_heals(self):
-        """(time, healer slot, amount) for each heal by a hero on another hero of its team. What a hero heals itself
+        """(time, healer slot, healed slot, amount) for each heal by a hero on another hero of its team. What a hero heals itself
         (regeneration, lifesteal) is left out: it says how the hero lasted, not what it did for the team."""
         for e in self.events:
             if e["type"] == "DOTA_COMBATLOG_HEAL" and e.get("targethero") and not e.get("targetillusion"):
                 healer, healed = self.hero_slot.get(e.get("sourcename")), self.hero_slot.get(e.get("targetname"))
                 if None not in (healer, healed) and healer != healed and self.radiant(healer) == self.radiant(healed):
-                    yield e["time"], healer, e["value"]
+                    yield e["time"], healer, healed, e["value"]
 
 
 def lotuses(log: Log) -> list[tuple[int, int, int]]:
@@ -222,7 +222,7 @@ def minutes(log: Log) -> list[dict]:
                         "net_worth": e["networth"], "last_hits": e["lh"], "denies": e["denies"],
                         "hero_damage": e.get("hero_damage", 0),
                         "damage_taken": sum(n for time, _, victim, n in hits if victim == slot and time <= minute * 60),
-                        "healing": sum(n for time, who, n in heals if who == slot and time <= minute * 60),
+                        "healing": sum(n for time, who, _, n in heals if who == slot and time <= minute * 60),
                         "camps_stacked": e.get("camps_stacked", 0),
                         "camps_pulled": sum(who == slot and time <= minute * 60 for time, who in pulled),
                         "lotuses": sum(n for time, who, n in collected if who == slot and time <= minute * 60),
@@ -241,7 +241,7 @@ def totals(log: Log) -> list[dict]:
         {
             "player_slot": player_slot, "stuns": round(last[slot].get("stuns", 0), 1),
             "tower_damage": last[slot].get("tower_damage", 0), "runes": last[slot].get("rune_pickups", 0),
-            "healing": sum(n for _, who, n in heals if who == slot),
+            "healing": sum(n for _, who, _, n in heals if who == slot),
             "damage_taken": sum(n for _, _, victim, n in hits if victim == slot),
         }  # fmt: skip
         for slot, player_slot in sorted(log.player_slot.items())
@@ -390,18 +390,26 @@ def deaths(log: Log) -> list[dict]:
 
 
 def teamfights(log: Log, death_rows: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Fights, and for each fight one row per player. A player took part by trading damage with an enemy hero or dying."""
+    """Fights, and for each fight one row per player. A player took part by trading damage with an enemy hero at the
+    fight or dying in it. A hit or heal is the fight's when the hero it landed on stood at most FIGHT_REACH cells from
+    one of the fight's deaths: a trade in another lane in the same seconds is not."""
     hits, heals = list(log.hero_hits()), list(log.hero_heals())
     fight_rows, player_rows = [], []
     for n, (start, end, members) in enumerate(fights(death_rows)):
         fight_rows.append({"n": n, "start": start, "end": end, "deaths": len(members)})
+        places = [(d["x"], d["y"]) for d in members if d["x"] is not None]
+
+        def here(time: int, slot: int) -> bool:  # without a position it cannot be ruled out
+            e = log.at.get((time, slot), {})
+            return not places or e.get("x") is None or any(hypot(e["x"] - x, e["y"] - y) <= FIGHT_REACH for x, y in places)
+
         dealt, healed, involved = Counter(), Counter(), set()
         for time, attacker, victim, damage in hits:
-            if start <= time <= end:
+            if start <= time <= end and here(time, victim):
                 dealt[attacker] += damage
                 involved |= {attacker, victim}
-        for time, healer, amount in heals:
-            if start <= time <= end:
+        for time, healer, target, amount in heals:
+            if start <= time <= end and here(time, target):
                 healed[healer] += amount
         died = Counter(d["player_slot"] for d in members)  # a pick-off elsewhere in the same seconds is not this fight's
         for slot, player_slot in sorted(log.player_slot.items()):

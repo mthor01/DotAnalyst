@@ -44,13 +44,15 @@ Read from: the `death_tick` events (the deaths that count on the scoreboard).
 
 Deaths belong to one group when each comes less than 15 seconds after the group's last death and lies at most a third of the map (127 / 3 ≈ 42 cells) from every death already in it. A death that fits no group starts its own, so a fight and a pick-off in another lane in the same seconds are kept apart, and fights in different places can overlap in time. A death without a position fits any group. A group of 3 or more deaths is a teamfight. Its window starts 15 seconds before the first death and ends 15 seconds after the last (`FIGHT_GAP`, `FIGHT_REACH`, `FIGHT_DEATHS`). Since December 2026: before that, deaths in three lanes at once made a fight.
 
-Known limit: "took part", damage and healing count everything inside the window, wherever it happened, so a hero trading hits in another lane during the fight counts as taking part.
+A hit or heal belongs to the fight when it lands inside the window on a hero standing at most a third of the map (`FIGHT_REACH`, the same distance as for the deaths) from one of the fight's deaths, in the second it lands. So heroes trading hits in another lane during the fight are not part of it. Since December 2026: before that, everything inside the window counted, wherever it happened.
+
+Known limits: the position counted is the one of the hero hit, not of the one hitting, so a global spell cast from far away onto the fight counts. A hero without a position in that second, or a fight whose deaths have none, cannot be ruled out and counts.
 
 Per fight and player:
 
-- **Took part**: dealt damage to an enemy hero, took damage from one, or died, inside the window.
-- **Damage**: the combat log's damage of the hero on enemy heroes inside the window. Illusions as targets are left out.
-- **Healing**: as under "Healing" below, inside the window.
+- **Took part**: dealt damage to an enemy hero at the fight, took damage there from one, or died in the fight.
+- **Damage**: the combat log's damage of the hero on enemy heroes at the fight. Illusions as targets are left out.
+- **Healing**: as under "Healing" below, on allies at the fight.
 - **Net worth and experience gained**: the value at the end of the window minus the value at its start. Net worth is used, not gold earned, so that gold lost by dying or spent on a buyback counts.
 
 The site lists only fights that start at 10:00 or later (`FIGHTS_FROM` in `Match.svelte`): three deaths before that are a skirmish in a lane. The table and the fight metrics hold all of them.

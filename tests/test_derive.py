@@ -192,6 +192,8 @@ def test_teamfights(rows):
     assert sum(p["deaths"] for p in first.values()) == 3
     assert first[PHOENIX]["took_part"] and first[PHOENIX]["deaths"] == 1 and first[PHOENIX]["damage"] > 0
     assert not first[DAWNBREAKER]["took_part"] and first[DAWNBREAKER]["damage"] == 0  # was mid, away from it
+    # the deaths were top left (85, 150); these four traded hits bottom right (175, 95) in the same seconds
+    assert not any(first[slot]["took_part"] or first[slot]["damage"] for slot in (1, 2, 130, 131))
 
 
 def test_teamfight_healing_and_gains(rows):
