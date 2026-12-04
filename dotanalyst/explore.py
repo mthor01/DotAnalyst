@@ -228,10 +228,12 @@ def missing_region(session: Session) -> list[int]:
 
 
 def games_of(session: Session, data: Path, league_id: int) -> list[dict]:
-    """The league's games we know a result of (match_id, radiant_win): stored, and its tournament page's preview."""
-    stored = session.execute(select(LeagueMatch.match_id, LeagueMatch.radiant_win).where(LeagueMatch.league_id == league_id))
+    """The league's games we know a result of (match_id, radiant_win, each side's team id), as lp_structure.identify
+    reads them: stored, and its tournament page's preview."""
+    stored = session.execute(select(LeagueMatch.match_id, LeagueMatch.radiant_win, LeagueMatch.radiant_team_id,
+                                    LeagueMatch.dire_team_id).where(LeagueMatch.league_id == league_id))  # fmt: skip
     preview = (_read(data / "leagues" / f"{league_id}.json") or {}).get("games", [])
-    return [{"match_id": i, "radiant_win": w} for i, w in stored] + preview
+    return [{"match_id": i, "radiant_win": w, "radiant": {"team_id": r}, "dire": {"team_id": d}} for i, w, r, d in stored] + preview
 
 
 def answer(session: Session, data: Path, now: float | None = None) -> dict:
@@ -250,7 +252,7 @@ def answer(session: Session, data: Path, now: float | None = None) -> dict:
     by_name = _by_name(known)
     live = _live(data, now, known, league)
     followed = tournaments(session, now)
-    upcoming = _upcoming(followed, data, now, UPCOMING_HOURS, by_name)
+    upcoming = _upcoming(session, followed, data, now, UPCOMING_HOURS, by_name)
     recent = (_read(data / "explore" / "results.json") or {}).get("games", [])
     results = _with_logos(series_of(recent, now)[:SHOWN], known)
 
@@ -318,7 +320,7 @@ def home(session: Session, data: Path, now: float | None = None) -> dict:
     rows = {i: session.get(LeagueCatalog, i) or LeagueCatalog(league_id=i, name=n) for i, n in names.items()}
     known = logos(data)
     live = _live(data, now, known, rows.get, set(rows))
-    upcoming = _upcoming([r for r in rows.values() if r.lp_page], data, now, HOME_DAYS * 24, _by_name(known))
+    upcoming = _upcoming(session, [r for r in rows.values() if r.lp_page], data, now, HOME_DAYS * 24, _by_name(known))
     stored = session.scalars(select(LeagueMatch).where(LeagueMatch.league_id.in_(names), LeagueMatch.start_time >= now - HOME_DAYS * 86400))
     games = [{
         "match_id": m.match_id, "start_time": m.start_time, "duration": m.raw_json.get("duration"), "leagueid": m.league_id,
@@ -356,14 +358,22 @@ def _live(data: Path, now: float, known: dict, league, only: set[int] | None = N
     return [g for _, g in sorted(live, key=lambda x: (*x[0], -(x[1]["duration"] or 0)))]
 
 
-def _upcoming(rows: list[LeagueCatalog], data: Path, now: float, hours: int, by_name: dict) -> list[dict]:
+def _upcoming(session: Session, rows: list[LeagueCatalog], data: Path, now: float, hours: int, by_name: dict) -> list[dict]:
     """The kept Liquipedia matches of these tournaments starting within `hours`, both teams named, soonest first, at
-    most SHOWN; a team's logo found by its name."""
+    most SHOWN; a team's logo found by its name; each with its stage and both teams' records in it (lp_structure.records,
+    from the league's games we know)."""
     found = []
     for r in rows:
-        for m in (liquipedia.kept(r.league_id, data) or {}).get("upcoming", []):
+        lp = liquipedia.kept(r.league_id, data) or {}
+        soon = [m for m in lp.get("upcoming", []) if now <= (m.get("time") or 0) <= now + hours * 3600]
+        if soon and "groups" in lp:
+            ids, games = {n: t for n, (t, _) in by_name.items() if t}, games_of(session, data, r.league_id)
+            named = lp_structure.identify({**lp, "upcoming": soon}, games, [])  # Liquipedia's aliases by team id
+            lp_structure.records(named, games, ids)
+            soon = named["upcoming"]
+        for m in soon:
             names = [o["name"] if isinstance(o, dict) else o for o in m["opponents"]]
-            if None in names or not (now <= (m.get("time") or 0) <= now + hours * 3600):
+            if None in names:
                 continue
             teams = [by_name.get(n.lower(), (0, None)) for n in names]
             found.append({**m, "league_id": r.league_id,

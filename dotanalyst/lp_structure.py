@@ -383,6 +383,10 @@ def structure(pages: dict[str, str], layouts: dict[str, list[dict]], now: float)
             slots = layouts.get(params(body).get("1", "").strip())
             if slots:
                 tree = bracket(body, slots, pages)
+                for sec in tree["sections"]:
+                    for r in sec["rounds"]:
+                        for m in r["matches"]:
+                            m["stage"] = r["name"]
                 found["brackets"].append({"title": titled(at), **tree})
                 found["matches"] += [m for s in tree["sections"] for r in s["rounds"] for m in r["matches"]]
         for at, body in blocks(text, "GroupStandings"):
@@ -390,12 +394,19 @@ def structure(pages: dict[str, str], layouts: dict[str, list[dict]], now: float)
             members = [n for n in (opponent(v) for k, v in p.items() if k.isdigit()) if n]
             stage = p.get("stages", "").replace("{{FULLPAGENAME}}", title).replace("_", " ").strip()
             pool = lists[title] + (lists.get(stage, []) if stage != title else [])  # groups play as match lists
+            inside = {n.lower() for n in members}
+            for m in pool:  # its own matches: between two members
+                if all((o or "").lower() in inside for o in m["opponents"]):
+                    m["stage"], m["phase"] = titled(at), ["group", len(found["groups"])]
             # members and pool stay until identify has the games' winners; the page leaves them out
             found["groups"].append({"title": titled(at), "rows": group_rows(members, pool), "members": members, "pool": pool})
         for at, body in blocks(text, "SwissStandings"):
             p = params(body)
             rounds = [by_id.get(params(inner(v)).get("matchgroups", "").strip(), []) for _, v in numbered(p, "round")]
             tiebreakers = [t.strip() for t in params(inner(p.get("tiebreakers", ""))).values()]
+            for r, pool in enumerate(rounds):
+                for m in pool:
+                    m["stage"], m["phase"] = f"{titled(at, ('Standings',))}, round {r + 1}", ["swiss", len(found["swiss"])]
             # rounds and bg stay until identify has the games' winners, like a group's pool
             found["swiss"].append({"title": titled(at, ("Standings",)), "rounds": len(rounds), "pool": rounds,
                                    "tiebreakers": tiebreakers, "bg": swiss_bg(p.get("bg", "")),
@@ -422,6 +433,41 @@ def structure(pages: dict[str, str], layouts: dict[str, list[dict]], now: float)
     found["final"] = max(enumerate(finals), key=lambda f: (f[1]["time"] or 0, f[0]))[1] if finals else None
     found["winner"] = winner(pages) or (decide(found["final"], []) if found["final"] else None)
     return found
+
+
+def records(found: dict, games: list[dict], ids: dict[str, int] | None = None) -> None:
+    """Give each upcoming match `records`: each team's record so far in the Swiss stage or group it is played in
+    (matches, or series, won and lost), None in a bracket. A map Liquipedia names only by its id gets its winner from
+    these games (match_id, radiant_win), as identify does. Liquipedia's aliases of a team are one by their Dota team
+    id: the opponents identify named, and `ids` (name in lower case to team id)."""
+    known = {g["match_id"]: g.get("radiant_win") for g in games}
+    label = lambda o: o["name"] if isinstance(o, dict) else o  # noqa: E731
+
+    def fill(pool: list[dict]) -> list[dict]:
+        for m in pool:
+            for mp in m["maps"]:
+                won = known.get(mp["match_id"])
+                if mp["winner"] is None and won is not None and mp["team1side"] in ("radiant", "dire"):
+                    mp["winner"] = 0 if (mp["team1side"] == "radiant") == won else 1
+            settle(m)
+        return [{**m, "opponents": [label(o) for o in m["opponents"]]} for m in pool]
+
+    every = [m for w in found.get("swiss", []) for pool in w.get("pool", []) for m in pool]
+    every += [m for g in found["groups"] for m in g.get("pool", [])] + found["upcoming"]
+    ids = {**(ids or {}), **{o["name"].lower(): o["team_id"] for m in every for o in m["opponents"]
+                             if isinstance(o, dict) and o.get("name") and o.get("team_id")}}  # fmt: skip
+    key = lambda n: ids.get(n.lower()) or n.lower()  # noqa: E731
+    tables: dict[tuple, dict] = {}
+    for i, w in enumerate(found.get("swiss", [])):
+        rows = swiss_rows([fill(pool) for pool in w.get("pool", [])], w.get("tiebreakers", []), [], key=key)
+        tables[("swiss", i)] = {key(r["name"]): r["matches"] for r in rows}
+    for i, g in enumerate(found["groups"]):
+        if "members" in g:
+            rows = group_rows(g["members"], fill(g.get("pool", [])))
+            tables[("group", i)] = {key(r["name"]): [r["series_wins"], r["series_losses"]] for r in rows}
+    for m in found["upcoming"]:
+        table = tables.get(tuple(m.get("phase") or ()))
+        m["records"] = [table.get(key(label(o) or "")) if table is not None else None for o in m["opponents"]]
 
 
 def decide(final: dict, games: list[dict]) -> str | None:

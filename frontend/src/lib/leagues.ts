@@ -52,6 +52,8 @@ export type LpMatch = {
   winner: 0 | 1 | null
   feeders?: string[] // the slots whose teams it gets
   best_of: number | null
+  stage?: string // "Group Stage, round 4", a group's title or a bracket round (lp_structure)
+  records?: ([number, number] | null)[] // upcoming: each team's matches won and lost in its stage so far, null in a bracket
 }
 /** One game of a series: result, length, and picks and bans of [Radiant, Dire]; picks null when no one has the draft */
 export type Draft = {

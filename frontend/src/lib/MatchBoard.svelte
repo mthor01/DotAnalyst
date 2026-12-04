@@ -44,10 +44,12 @@
   const hour = (t: number | null) => (t ? new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')
 </script>
 
-{#snippet team(t: Pick<ExploreTeam, 'name' | 'logo'>, left = false)}
-  <!-- both names next to the score, the logos outside: [logo] Name 2 : 0 Name [logo] -->
+{#snippet team(t: Pick<ExploreTeam, 'name' | 'logo'>, left = false, record: [number, number] | null = null)}
+  <!-- both names next to the score, the logos outside: [logo] Name 2 : 0 Name [logo]; an upcoming match's record
+  in its stage outside the name: (2–1) -->
   <span class="team" class:left class:right={!left}>
     {#if t.logo}<img src={t.logo} alt="" width="22" height="22" loading="lazy" />{:else}<span class="nologo"></span>{/if}
+    {#if record}<span class="rec muted" title="Matches won and lost in this stage">({record[0]}–{record[1]})</span>{/if}
     <span class="tname" title={t.name ?? 'To be decided'}>{t.name ?? 'TBD'}</span>
   </span>
 {/snippet}
@@ -58,7 +60,7 @@
 
 {#snippet where(m: ExploreMatch)}
   <span class="where">
-    <a href="#league/{m.league_id}">{leagueName(m.league_id, m.league_name ?? '')}</a>{#if m.best_of}<span class="bo">Bo{m.best_of}</span>{/if}
+    {#if m.stage}<span class="stage muted">{m.stage}</span>{/if}<a href="#league/{m.league_id}">{leagueName(m.league_id, m.league_name ?? '')}</a>{#if m.best_of}<span class="bo">Bo{m.best_of}</span>{/if}
   </span>
 {/snippet}
 
@@ -100,7 +102,7 @@
               {#each day.matches as m, i (i)}
                 <li>
                   <time>{hour(m.time)}</time>
-                  <span class="versus">{@render team(m.opponents[0], true)}<span class="score muted">vs</span>{@render team(m.opponents[1])}</span>
+                  <span class="versus">{@render team(m.opponents[0], true, m.records?.[0])}<span class="score muted">vs</span>{@render team(m.opponents[1], false, m.records?.[1])}</span>
                   {@render where(m)}
                 </li>
               {/each}
@@ -322,6 +324,19 @@
     gap: 8px;
     min-width: 0;
     font-size: 13px;
+  }
+  .where:has(.stage) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .stage {
+    flex-basis: 100%; /* its own line above the tournament, which keeps its width */
+    text-align: right;
+    font-size: 12px;
+  }
+  .rec {
+    flex: none;
+    font-size: 12px;
   }
   .where a {
     color: var(--text-2);

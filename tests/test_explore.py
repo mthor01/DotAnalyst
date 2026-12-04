@@ -347,6 +347,20 @@ def test_home_shows_only_your_tournaments(session, tmp_path):
     assert h["mine"] == [1001, 1007] and set(h["leagues"]) == {"1001", "1007"}
 
 
+def test_home_upcoming_says_the_stage_and_each_teams_record_from_our_games(session, tmp_path):
+    # Liquipedia names the first round's game only by its id: who won comes from the stored game
+    played = {"opponents": ["Team A", "Team B"], "time": NOW - DAY, "match_ids": [9601], "score": [0, 0], "winner": None,
+              "maps": [{"team1side": "radiant", "winner": None, "match_id": 9601}], "best_of": 1, "phase": ["swiss", 0]}
+    soon = {**upcoming(NOW + 2 * HOUR, "Team A", "Team C"), "stage": "Group Stage, round 2", "phase": ["swiss", 0]}
+    swiss = {"title": "Group Stage", "rounds": 2, "pool": [[played], [soon]], "tiebreakers": [], "bg": [], "rows": []}
+    keep(tmp_path, 1001, {"brackets": [], "groups": [], "rosters": [], "matches": [played, soon], "swiss": [swiss],
+                          "upcoming": [soon]}, "Big Live")  # fmt: skip
+    session.add_all([League(league_id=1001, name="Big Live"), stored(9601, 1001, NOW - DAY, A, B, True)])
+    session.commit()
+    (u,) = explore.home(session, tmp_path, NOW)["upcoming"]
+    assert u["stage"] == "Group Stage, round 2" and u["records"] == [[1, 0], [0, 0]]
+
+
 def test_home_results_without_series_ids(session, tmp_path):
     # stored before the series id was kept: the same teams within 6 hours are one series, of a length not known
     session.add_all([

@@ -180,6 +180,10 @@
   <a class="open" href={gameLink(g.match_id)} target={page?.subscribed ? undefined : '_blank'} rel="noreferrer" aria-label="Open the match of {day(g.start_time)}{page?.subscribed ? '' : ' on OpenDota'}">{page?.subscribed ? 'Open match' : 'OpenDota ↗'}</a>
 {/snippet}
 
+{#snippet record(r: [number, number] | null | undefined)}
+  {#if r}<span class="muted rec" title="Matches won and lost in this stage">{r[0]}–{r[1]}</span>{/if}
+{/snippet}
+
 {#snippet opponent(o: LpOpponent)}
   {#if o.name}{@render badge(o.team_id, o.name)}{:else}<span class="muted">TBD</span>{/if}
 {/snippet}
@@ -270,10 +274,10 @@
         <ul class="cards">
           {#each lp.upcoming as m, i (i)}
             <li class="card match-card">
-              <span class="muted when">{m.time ? moment(m.time) : ''}</span>
-              {@render opponent(m.opponents[0])}
+              <span class="muted when">{m.time ? moment(m.time) : ''}{m.stage ? `, ${m.stage}` : ''}</span>
+              {@render opponent(m.opponents[0])}{@render record(m.records?.[0])}
               <span class="vs">vs</span>
-              {@render opponent(m.opponents[1])}
+              {@render opponent(m.opponents[1])}{@render record(m.records?.[1])}
             </li>
           {/each}
         </ul>
@@ -634,6 +638,10 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .rec {
+    font-size: 12px;
+    margin-left: -6px;
   }
   .match-card {
     display: flex;

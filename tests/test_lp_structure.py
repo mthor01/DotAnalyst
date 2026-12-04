@@ -285,3 +285,29 @@ def test_swiss_merges_a_teams_aliases_by_key_and_counts_games_of_decided_matches
 
 def test_a_team_pages_disambiguation_is_left_out_of_its_name():
     assert lp.opponent("{{TeamOpponent|RISE (team)}}") == "RISE"
+
+
+def test_upcoming_matches_say_their_stage_and_each_teams_record_in_it():
+    found = lp.structure(SWISS_PAGES, {}, NOV_20)
+    (m,) = [u for u in found["upcoming"] if names(u) == ["Alpha", "Charlie"]]
+    assert m["stage"] == "Group Stage, round 2"
+    lp.records(found, [])
+    assert m["records"] == [[1, 0], [1, 0]]
+
+
+def test_records_take_map_winners_from_our_games_and_brackets_have_none():
+    found = lp.structure(NEW_PAGES, {"Bracket/4DE": LAYOUT}, NOV_20)
+    group = found["groups"][0]
+    assert group["pool"][0]["stage"] == "Group A"
+    found["upcoming"] = [{**group["pool"][0], "maps": [], "winner": None}]  # a rematch still to come, say
+    lp.records(found, [{"match_id": 9201, "radiant_win": True}])  # the first team was Radiant (no reversed=)
+    assert found["upcoming"][0]["records"] == [[1, 0], [0, 1]]
+    bracket_match = found["brackets"][0]["sections"][0]["rounds"][0]["matches"][1]
+    assert bracket_match["stage"] and "phase" not in bracket_match
+
+
+def test_records_count_a_teams_aliases_as_one_by_team_id():
+    found = lp.structure(SWISS_PAGES, {}, NOV_20)
+    found["upcoming"] = [{"opponents": ["Bravo the Second", "Alpha"], "phase": ["swiss", 0]}]
+    lp.records(found, [], ids={"bravo": 5, "bravo the second": 5, "delta": 6})
+    assert found["upcoming"][0]["records"] == [[0, 2], [1, 0]]
