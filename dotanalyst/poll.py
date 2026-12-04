@@ -21,7 +21,7 @@ from .replay import (
     DOWNLOADED, DOWNLOADING, PARSER_URL, ReplayError, download_and_parse, fetch_replay, mark_tried, opendota_match, parse_dem,
     max_age_days, replay_complete, settle, steam_salts,
 )  # fmt: skip
-from .steam import call, profile_order, store_match, sync, sync_leagues
+from .steam import EVENT_LOBBY, call, profile_order, store_match, sync, sync_leagues
 
 log = logging.getLogger("uvicorn.error")  # the logger uvicorn already prints
 REPLAY_DIR = Path(r"C:\Program Files (x86)\Steam\steamapps\common\dota 2 beta\game\dota\replays")
@@ -125,6 +125,7 @@ def usual_waiting(now: float):
         .join(PlayerGameList, and_(PlayerGameList.account_id == PlayerGame.account_id, PlayerGameList.replays_wanted))
         .where(PlayerGame.start_time > now - max_age_days() * 86400, PlayerGame.match_id.not_in(select(Match.match_id)))
         .where(PlayerGame.match_id.not_in(NO_MATCH))
+        .where(PlayerGame.lobby_type.is_distinct_from(EVENT_LOBBY))  # no replay anywhere (see EVENT_LOBBY)
         .order_by(PlayerGame.match_id.desc())
     )  # fmt: skip
 

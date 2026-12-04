@@ -123,6 +123,31 @@ def test_sync_stores_matches_and_players(session):
     assert ME in {p.account_id for p in players}
 
 
+def test_sync_leaves_event_matches_out_without_asking_for_them(session, monkeypatch):
+    """Event games have no replay anywhere: stored, they would wait in the replay queue forever."""
+    page = copy.deepcopy(PAGE1)
+    page["result"]["matches"][0]["lobby_type"] = steam.EVENT_LOBBY
+    monkeypatch.setitem(globals(), "PAGE1", page)
+    fake = FakeSteam()
+    assert steam.sync(session, fake.client, KEY) == {ME: len(HISTORY) - 1}
+    assert session.get(Match, page["result"]["matches"][0]["match_id"]) is None
+    assert fake.count("GetMatchHistoryBySequenceNum") == len(HISTORY) - 1
+    fake.requests.clear()
+    steam.sync(session, fake.client, KEY, newest_only=True)  # the event match counts as read: one page is enough
+    assert fake.count("GetMatchHistory/") == 1
+    assert fake.count("GetMatchHistoryBySequenceNum") == 0
+
+
+def test_sync_drops_the_event_matches_stored_before(session):
+    event = copy.deepcopy(DETAILS["result"]["matches"][0])
+    event.update(match_id=1, lobby_type=steam.EVENT_LOBBY)
+    steam.store_match(session, event)
+    session.commit()
+    steam.sync(session, FakeSteam().client, KEY)
+    assert session.get(Match, 1) is None
+    assert session.scalars(select(MatchPlayer).where(MatchPlayer.match_id == 1)).all() == []
+
+
 def test_anonymous_player_has_no_account_id(session):
     match = copy.deepcopy(DETAILS["result"]["matches"][0])
     match["players"][0]["account_id"] = steam.ANONYMOUS

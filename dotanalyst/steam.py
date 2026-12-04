@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from . import settings
@@ -28,6 +28,9 @@ PAUSE = 1.0  # seconds between Steam calls, from whatever thread: the poll steps
 _paced = {"last": 0.0}
 _pace_lock = threading.Lock()
 ANONYMOUS = 4294967295
+# Dota's event games (game mode 19): their replays are nowhere to be had, so they would wait in the replay queue
+# forever, and each try costs an OpenDota call. Steam's history gives the lobby before any match details
+EVENT_LOBBY = 12
 HISTORY_NOT_EXPOSED = 15
 STATS = (
     "kills", "deaths", "assists", "last_hits", "denies", "gold_per_min", "xp_per_min",
@@ -73,7 +76,7 @@ def match_history(client: httpx.Client, key: str, account_id: int, known: set[in
         page = result.get("matches", [])
         matches += page
         # results_remaining can stay above 0 forever (omitted high-rank matches), so an empty page also ends it
-        if not page or result.get("results_remaining", 0) <= 0 or all(e["match_id"] in known for e in page):
+        if not page or result.get("results_remaining", 0) <= 0 or all(e["match_id"] in known or e["lobby_type"] == EVENT_LOBBY for e in page):
             return matches
         params["start_at_match_id"] = page[-1]["match_id"] - 1
 
@@ -126,6 +129,7 @@ def sync(session: Session, client: httpx.Client, key: str, newest_only: bool = F
     newest_only reads an account's history only down to a page that is all stored (1 request instead of 5 when
     nothing is new); a full read also finds what an interrupted sync left out further down.
     """
+    drop_events(session)
     store_avatars(session, client, key)
     known = set(session.scalars(select(Match.match_id))) if newest_only else frozenset()
     result: dict[int, int | None] = {}
@@ -138,8 +142,8 @@ def sync(session: Session, client: httpx.Client, key: str, newest_only: bool = F
             continue
         new = 0
         for entry in history:
-            if session.get(Match, entry["match_id"]) is not None:
-                continue  # stored matches are never refetched
+            if entry["lobby_type"] == EVENT_LOBBY or session.get(Match, entry["match_id"]) is not None:
+                continue  # event games are left out, stored matches are never refetched
             found = details(client, key, entry)
             if found is None:
                 continue
@@ -148,6 +152,14 @@ def sync(session: Session, client: httpx.Client, key: str, newest_only: bool = F
             new += 1
         result[account.account_id] = new
     return result
+
+
+def drop_events(session: Session) -> None:
+    """Removes the event games stored before they were left out (see EVENT_LOBBY): none has a replay or stats."""
+    events = select(Match.match_id).where(Match.lobby_type == EVENT_LOBBY)
+    session.execute(delete(MatchPlayer).where(MatchPlayer.match_id.in_(events)))
+    session.execute(delete(Match).where(Match.lobby_type == EVENT_LOBBY))
+    session.commit()
 
 
 def store_avatars(session: Session, client: httpx.Client, key: str) -> None:
