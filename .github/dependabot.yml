@@ -1,0 +1,8 @@
+# The release workflow pins each action to a commit (a tag can be moved to other code); Dependabot proposes the
+# newer ones as pull requests, commit and version comment together
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
